@@ -29,7 +29,7 @@ Both `/auction` and `/room/CODE` render `<GameScreen client={…}/>`, which pick
 | `scripts/data/*`, `data/*.json`, `public/players/*` | dataset build | nothing |
 | `lib/types.ts`, `lib/teams.ts`, `lib/players.ts`, `lib/format.ts`, `lib/rng.ts` | contract + accessors | `data/` |
 | `lib/auction/*` | rules, engine, AI managers. Pure. | contract |
-| `lib/sim/*` | lineups, matches, season. Pure. | contract, `data/profiles.json`, `data/league.json` |
+| `lib/sim/*` | lineups, matches, season. Pure. | contract, `data/profiles.json`, `data/league.json`, `data/situations.json` |
 | `lib/server/*`, `app/api/*` | rooms: storage, live hub, HTTP | `lib/auction` |
 | `lib/net/*` | `useSoloGame`, `useRoomGame` (both return `GameClient`) | `lib/auction`, api |
 | `components/ui/*`, `app/globals.css`, `app/layout.tsx` | design system | contract |

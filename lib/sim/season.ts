@@ -2,11 +2,11 @@
 import { hash, makeRng } from "../rng";
 import type { Era, Lineup, SeasonResult, SeasonStage, Signing, SimMatch, TeamId, Venue } from "../types";
 import { awardsOf } from "./awards";
-import { LEFT_SHARE, N, NOBALL, ones, OUT, OVER_BASE, phaseOf, SLOT_BALLS, SPIN_SHARE, tilt, WIDE, type Row } from "./ball";
-import { attackOf, planOvers } from "./captain";
-import type { Kit } from "./kit";
+import { bell, LEFT_SHARE, N, NOBALL, ones, OUT, OVER_BASE, phaseOf, SLOT_BALLS, SPIN_SHARE, tilt, WIDE, type Row } from "./ball";
+import { attackOf, jobsOf, planOvers, workOf } from "./captain";
+import { placed, type Kit } from "./kit";
 import { sideOf, type Side } from "./lineup";
-import { bell, playMatch } from "./match";
+import { playMatch } from "./match";
 import { finalVenue, homeVenue, leagueFixtures, neutralVenue } from "./schedule";
 import { tableOf } from "./table";
 
@@ -46,13 +46,15 @@ function ballOf(sides: readonly Side[]): Row[] {
     for (const side of sides) {
       side.batting.forEach((k, slot) => {
         const w = SLOT_BALLS[ph][slot];
+        const rows = placed(k.id, k.bat, slot + 1);
         faced += w;
-        for (let i = 0; i < N; i++) bat[ph][i] += w * (k.bat[ph * 2][i] * (1 - SPIN_SHARE[ph]) + k.bat[ph * 2 + 1][i] * SPIN_SHARE[ph]);
+        for (let i = 0; i < N; i++) bat[ph][i] += w * (rows[ph * 2][i] * (1 - SPIN_SHARE[ph]) + rows[ph * 2 + 1][i] * SPIN_SHARE[ph]);
       });
       const attack = attackOf(side.fielding, side.keeper, side.lineup.bowl);
-      const plan = planOvers(attack, 0);
+      const jobs = jobsOf(attack, side.lineup);
+      const plan = planOvers(attack, 0, jobs);
       attack.forEach(({ kit: { bowl: rows } }, j) => {
-        const w = plan[j * 3 + ph];
+        const w = workOf(jobs, plan, j, ph);
         bowled += w;
         for (let i = 0; i < N; i++) bowl[ph][i] += w * (rows[ph * 2][i] * (1 - LEFT_SHARE) + rows[ph * 2 + 1][i] * LEFT_SHARE);
       });
@@ -89,17 +91,13 @@ export function simulateSeason(o: { seed: number; era: Era; teams: { id: TeamId;
   const [first, second, third, fourth] = table.map((r) => r.team);
 
   let final: SimMatch;
-  if (ids.length >= 5) {
+  // As in the IPL: the first two get a second chance, third and fourth do not.
+  if (ids.length >= 4) {
     const north = neutralVenue([first, second, third, fourth], []);
     const q1 = play("qualifier1", first, second, north);
     const eliminator = play("eliminator", third, fourth, north);
     const q2 = play("qualifier2", q1.loser, eliminator.winner, neutralVenue([q1.loser, eliminator.winner], [north]));
     final = play("final", q1.winner, q2.winner, finalVenue());
-  } else if (ids.length === 4) {
-    const ground = neutralVenue(ids, []);
-    const one = play("semifinal", first, fourth, ground);
-    const two = play("semifinal", second, third, neutralVenue(ids, [ground]));
-    final = play("final", one.winner, two.winner, finalVenue());
   } else final = play("final", first, second, finalVenue());
 
   return { matches, leagueMatches, table, champion: final.winner, runnerUp: final.loser, awards: awardsOf(matches, o.teams) };

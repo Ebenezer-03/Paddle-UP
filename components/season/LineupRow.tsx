@@ -16,6 +16,8 @@ export interface RowProps {
   spot: number | null;
   era: Era;
   blind: boolean;
+  /** His record in the job he is down for, in place of what he is. */
+  note?: string;
   price: number;
   captain?: boolean;
   keeper?: boolean;
@@ -29,7 +31,7 @@ export interface RowProps {
   flagged?: boolean;
 }
 
-export const LineupRow = memo(function LineupRow({ id, spot, era, blind, price, captain, keeper, picked, inviting, landing, lifted, flagged }: RowProps) {
+export const LineupRow = memo(function LineupRow({ id, spot, era, blind, note, price, captain, keeper, picked, inviting, landing, lifted, flagged }: RowProps) {
   const p = player(id);
   return (
     <li
@@ -45,7 +47,7 @@ export const LineupRow = memo(function LineupRow({ id, spot, era, blind, price, 
         type="button"
         data-pick={id}
         aria-pressed={picked}
-        aria-label={`${spot ? `${spot}, ` : ""}${p.name}, ${describe(p)}${p.overseas ? ", overseas" : ""}${captain ? ", captain" : ""}${keeper ? ", keeper" : ""}${blind ? "" : `, rated ${ratings(p, era).ovr}`}, ${money(price)}`}
+        aria-label={`${spot ? `${spot}, ` : ""}${p.name}, ${describe(p)}${note ? `, ${note}` : ""}${p.overseas ? ", overseas" : ""}${captain ? ", captain" : ""}${keeper ? ", keeper" : ""}${blind ? "" : `, rated ${ratings(p, era).ovr}`}, ${money(price)}`}
         className="flex h-full min-w-0 flex-1 select-none items-center gap-2.5 pr-2 text-left focus-visible:outline-offset-[-3px]"
       >
         {spot !== null && <span className={cx("w-5 text-center font-display text-lg font-bold", picked ? "text-white" : "text-haze")}>{spot}</span>}
@@ -57,7 +59,7 @@ export const LineupRow = memo(function LineupRow({ id, spot, era, blind, price, 
             {keeper && <Badge title="Keeper">WK</Badge>}
             {p.overseas && <Icon name="plane" size={14} className={cx("shrink-0", flagged ? "text-stop" : picked ? "text-white" : "text-haze")} />}
           </span>
-          <span className={cx("block truncate text-[0.8125rem] leading-tight", picked ? "text-white" : "text-haze")}>{inviting ? "Tap to swap here" : describe(p)}</span>
+          <span className={cx("block truncate text-[0.8125rem] leading-tight", picked ? "text-white" : "text-haze")}>{inviting ? "Tap to swap here" : (note ?? describe(p))}</span>
         </span>
         <span className={cx("font-narrow shrink-0 text-[0.9rem] font-semibold", picked ? "text-white" : "text-gold")}>{money(price)}</span>
         <Rating size="sm" value={blind ? null : ratings(p, era).ovr} />

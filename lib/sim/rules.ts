@@ -51,6 +51,17 @@ export function checkLineup(lineup: Lineup, squad: string[]): string[] {
   }
   if (!xi.includes(lineup.captain)) problems.push("Choose a captain from the XI.");
 
+  for (const [pair, job] of [[lineup.newBall, "new-ball"], [lineup.death, "death"]] as const) {
+    if (!pair) continue;
+    if (pair[0] === pair[1]) problems.push(`Name two different ${job} bowlers.`);
+    for (const id of new Set(pair)) {
+      const p = byId.get(id);
+      if (!twelve.includes(id)) problems.push(`${name(id)} is a ${job} bowler but is not in your twelve.`);
+      else if (id === lineup.keeper) problems.push(`${name(id)} is behind the stumps, so he cannot be a ${job} bowler.`);
+      else if (p && !canBowl(p)) problems.push(`${p.name} does not bowl. Name another ${job} bowler.`);
+    }
+  }
+
   const need = Math.min(MIN_BOWLERS, available.filter(canBowl).length);
   const have = men.filter(canBowl).length;
   if (have < need) problems.push(`${have ? `Only ${word(have)}` : "None"} of your twelve can bowl. You need ${word(need)}.`);

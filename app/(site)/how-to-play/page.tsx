@@ -203,8 +203,11 @@ export default function HowToPlayPage() {
                 ))}
               </ul>
               <p className="mt-5 max-w-[32rem] text-slate">
-                Eleven in batting order and an impact player, with a captain and a keeper. No more than four from overseas in the XI, and five bowling options across the twelve. Then choose how
-                hard to bat and how to bowl.
+                Eleven in batting order and an impact player, with a captain and a keeper. No more than four from overseas in the XI, and five bowling options across the twelve. Name
+                who takes the new ball and who bowls at the death.
+              </p>
+              <p className="mt-3 max-w-[32rem] text-slate">
+                IPL records decide what each choice is worth: where a man has batted, how he bowls in the last five overs, what he has done at the ground, and what his sides won when he was captain.
               </p>
             </div>
             <div>
@@ -224,8 +227,8 @@ export default function HowToPlayPage() {
                 <Trophy className="h-36 w-auto" />
               </div>
               <p className="mt-5 max-w-[34rem] text-slate">
-                Ten sides play 14 league games each. Two points for a win, a Super Over if it is tied, net run rate if you finish level. With fewer sides the season is shorter and so are the
-                play-offs.
+                Ten sides play 14 league games each. Two points for a win, a Super Over if it is tied, net run rate if you finish level. With fewer sides the season is
+                shorter, and with three or fewer the top two go straight to the final.
               </p>
             </div>
           </div>

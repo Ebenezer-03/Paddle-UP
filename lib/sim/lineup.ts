@@ -6,7 +6,8 @@ import { ratings } from "../players";
 import type { Era, Lineup, TeamId } from "../types";
 import { clamp, SLOT_BALLS } from "./ball";
 import { kitOf, type Kit } from "./kit";
-import { checkLineup, MAX_OVERSEAS_XI, MIN_BOWLERS, XI_SIZE } from "./rules";
+import { captainRuns, deathRecord } from "./situation";
+import { canBowl, checkLineup, MAX_OVERSEAS_XI, MIN_BOWLERS, XI_SIZE } from "./rules";
 
 // ──────────────────────────────────────────────────────────── what a man is worth
 
@@ -43,14 +44,13 @@ const bowlingRuns = (men: readonly Kit[]) => weigh(men, withFloor, isBowler, WOR
 
 // ─────────────────────────────────────────────────────────────── the batting order
 
-/** Runs lost by batting somebody away from where he has always batted. */
+/** A nudge towards the exact place he usually bats in. His record in that part of the order is in slotWorth. */
 function misfit(k: Kit, slot: number): number {
   const d = Math.abs(slot + 1 - k.player.pos);
   return SLOT_TOTAL[slot] * 0.012 * d * d;
 }
 
-const inSlot = (k: Kit, s: number) =>
-  k.batWorth[0] * SLOT_BALLS[0][s] + k.batWorth[1] * SLOT_BALLS[1][s] + k.batWorth[2] * SLOT_BALLS[2][s] - misfit(k, s);
+const inSlot = (k: Kit, s: number) => k.slotWorth[s] - misfit(k, s);
 
 /** Everybody near his usual spot, the better batter ahead where two want the same one. */
 export function battingOrder(men: readonly Kit[]): Kit[] {
@@ -143,13 +143,31 @@ function keeperOf(men: readonly Kit[]): Kit {
   return [...men].sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : 1))[0];
 }
 
-/** Matches played, a bit of standing, and a place in the side whatever happens. */
+/** What his sides did when he led them, then matches played, a bit of standing, and a sure place in the side. */
 function captainOf(men: readonly Kit[], era: Era): Kit {
   const score = (k: Kit) => {
     const p = k.player;
-    return Math.min(p.career.m, 180) + (p.capped ? 25 : 0) + ratings(p, era).ovr * 0.6 - (p.overseas ? 45 : 0) - (p.role === "BOWL" ? 45 : 0);
+    return captainRuns(k.id) * 40 + Math.min(p.career.m, 180) + (p.capped ? 25 : 0) + ratings(p, era).ovr * 0.6 - (p.overseas ? 45 : 0) - (p.role === "BOWL" ? 45 : 0);
   };
   return [...men].sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : 1))[0];
+}
+
+/**
+ * The men their records recommend for the new ball and for the death, best first. Whoever has done the job often is
+ * preferred to somebody who might be good at it, and at the death a steady man to a wild one.
+ */
+export function suggestBowlers(twelve: readonly string[], keeper: string, era: Era): Pick<Lineup, "newBall" | "death"> {
+  const men = [...new Set(twelve)].filter((id) => id !== keeper).map((id) => kitOf(id, era)).filter((k) => canBowl(k.player));
+  if (men.length < 2) return {};
+  const best = (score: (k: Kit) => number): [string, string] => {
+    const [a, b] = [...men].sort((x, y) => score(y) - score(x) || (x.id < y.id ? -1 : 1));
+    return [a.id, b.id];
+  };
+  const used = (share: number, usual: number) => 0.25 * Math.min(1, share / usual);
+  return {
+    newBall: best((k) => k.bowlWorth[0] + used(k.share[0], 0.4)),
+    death: best((k) => k.bowlWorth[2] + used(k.share[2], 0.3) - 0.3 * (deathRecord(k.id).spread - 1)),
+  };
 }
 
 const autoCache = new Map<string, Lineup>();
@@ -167,7 +185,7 @@ function remember<T>(cache: Map<string, T>, key: string, make: () => T): T {
 /** The side a sound selector would send out. Legal whenever the squad allows it. */
 export function autoLineup(squad: string[], era: Era): Lineup {
   const made = remember(autoCache, squadKey(squad, era), () => makeLineup(squad, era));
-  return { ...made, xi: [...made.xi] };
+  return structuredClone(made);
 }
 
 function makeLineup(squad: string[], era: Era): Lineup {
@@ -195,6 +213,7 @@ function makeLineup(squad: string[], era: Era): Lineup {
     keeper: keeper.id,
     bat: depth > 0.35 ? "attack" : depth < -0.35 ? "anchor" : "balanced",
     bowl: edge > 0.07 ? "strike" : edge < -0.02 ? "contain" : "balanced",
+    ...suggestBowlers(twelve.map((k) => k.id), keeper.id, era),
   };
 }
 
@@ -227,7 +246,11 @@ export interface Side {
 
 /** Best batting eleven and best bowling eleven out of the twelve. */
 export function sideOf(team: TeamId, squad: string[], lineup: Lineup | undefined, era: Era): Side {
-  const plan = lineup && !checkLineup(lineup, squad).length ? lineup : autoLineup(squad, era);
+  const sent = lineup && !checkLineup(lineup, squad).length ? lineup : autoLineup(squad, era);
+  // Sides handed in before bowlers could be named get the ones their records recommend.
+  const usual = suggestBowlers(sent.impact === null ? sent.xi : [...sent.xi, sent.impact], sent.keeper, era);
+  const plan: Lineup = { ...sent, newBall: sent.newBall ?? usual.newBall, death: sent.death ?? usual.death };
+  const named = new Set([...(plan.newBall ?? []), ...(plan.death ?? [])]);
   const xi = plan.xi.map((id) => kitOf(id, era));
   const impact = plan.impact === null ? null : kitOf(plan.impact, era);
   const keeper = kitOf(plan.keeper, era);
@@ -244,9 +267,9 @@ export function sideOf(team: TeamId, squad: string[], lineup: Lineup | undefined
       batters = comeIn(xi.filter((k) => k !== weakest), impact);
       batSwap = { in: impact.id, out: weakest.id };
     }
-    const bench = (k: Kit) => benchFor(k) + (k.id === plan.captain ? 0.5 : 0);
+    const bench = (k: Kit) => benchFor(k) + (k.id === plan.captain ? 0.5 : 0) + (named.has(k.id) ? 100 : 0);
     const idle = xi.filter((k) => k !== keeper && mayReplace(k)).reduce<Kit | null>((a, b) => (a && bench(a) <= bench(b) ? a : b), null);
-    if (idle && (impact === keeper || bowlingRuns(xi.map((k) => (k === idle ? impact : k))) > bowlingRuns(xi) + 0.5)) {
+    if (idle && (impact === keeper || named.has(impact.id) || bowlingRuns(xi.map((k) => (k === idle ? impact : k))) > bowlingRuns(xi) + 0.5)) {
       fielders = xi.map((k) => (k === idle ? impact : k));
       fieldSwap = { in: impact.id, out: idle.id };
     }

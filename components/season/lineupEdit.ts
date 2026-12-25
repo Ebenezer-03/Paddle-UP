@@ -1,4 +1,5 @@
 import { player } from "@/lib/players";
+import { canBowl } from "@/lib/sim/rules";
 import type { Lineup } from "@/lib/types";
 
 /** Stands for the impact player's place while nobody is in it. */
@@ -31,8 +32,33 @@ export function moveTo(l: Lineup, id: string, to: number): Lineup {
   return { ...l, xi };
 }
 
+/**
+ * The men named to bowl have to be in the twelve, able to bowl and not behind the stumps. Whoever no longer is hands
+ * his overs to the best man left for them, as `usual` (suggestBowlers in lib/sim) has it.
+ */
+export function settleBowlers(l: Lineup, usual: Pick<Lineup, "newBall" | "death">): Lineup {
+  const fits = (id: string) => id !== l.keeper && (l.xi.includes(id) || id === l.impact) && canBowl(player(id));
+  const fill = (pair: [string, string] | undefined, best: [string, string] | undefined): [string, string] | undefined => {
+    if (!best || !pair) return best;
+    if (pair.every(fits) && pair[0] !== pair[1]) return pair;
+    const [a, b] = pair;
+    if (fits(a)) return [a, best.find((id) => id !== a) ?? best[0]];
+    if (fits(b)) return [best.find((id) => id !== b) ?? best[0], b];
+    return best;
+  };
+  const newBall = fill(l.newBall, usual.newBall);
+  const death = fill(l.death, usual.death);
+  return newBall === l.newBall && death === l.death ? l : { ...l, newBall, death };
+}
+
+/** Name `id` for a place in a pair. If he has the other place already, the two of them change over. */
+export function nameBowler(pair: [string, string], at: 0 | 1, id: string): [string, string] {
+  const other = pair[1 - at] === id ? pair[at] : pair[1 - at];
+  return at ? [other, id] : [id, other];
+}
+
 export const sameLineup = (a: Lineup | undefined, b: Lineup): boolean =>
-  !!a && a.impact === b.impact && a.captain === b.captain && a.keeper === b.keeper && a.bat === b.bat && a.bowl === b.bowl && a.xi.join() === b.xi.join();
+  !!a && a.impact === b.impact && a.captain === b.captain && a.keeper === b.keeper && a.bat === b.bat && a.bowl === b.bowl && a.xi.join() === b.xi.join() && String(a.newBall) === String(b.newBall) && String(a.death) === String(b.death);
 
 export type Cause = "overseas" | "keeper" | "captain" | "bowling" | "other";
 

@@ -11,7 +11,6 @@ export const STAGE_NAME: Record<SeasonStage, string> = {
   qualifier1: "Qualifier 1",
   eliminator: "Eliminator",
   qualifier2: "Qualifier 2",
-  semifinal: "Semi-final",
   final: "Final",
 };
 
@@ -73,7 +72,7 @@ export function finishOf(book: SeasonBook, team: TeamId): Finish {
 export function finishText(f: Finish): string {
   if (f.place === "champions") return "Champions";
   if (f.place === "runners-up") return "Runners-up";
-  return f.place === "play-offs" ? `Out in ${f.lost === "semifinal" ? "the semi-final" : f.lost === "eliminator" ? "the Eliminator" : STAGE_NAME[f.lost]}` : `${ordinal(f.position)} in the league`;
+  return f.place === "play-offs" ? `Out in ${f.lost === "eliminator" ? "the Eliminator" : STAGE_NAME[f.lost]}` : `${ordinal(f.position)} in the league`;
 }
 
 /** How a side's season went: position and record, what the play-offs did to them, and who carried them. */
@@ -87,7 +86,7 @@ export function storyOf(book: SeasonBook, team: TeamId): string {
   const knockouts = result.matches.slice(result.leagueMatches).filter((m) => m.home === team || m.away === team);
   if (knockouts.length) {
     const rounds = knockouts.map((m) => {
-      const stage = m.stage === "eliminator" || m.stage === "final" ? `the ${m.stage === "final" ? "final" : "Eliminator"}` : m.stage === "semifinal" ? "their semi-final" : STAGE_NAME[m.stage];
+      const stage = m.stage === "eliminator" || m.stage === "final" ? `the ${m.stage === "final" ? "final" : "Eliminator"}` : STAGE_NAME[m.stage];
       return `${m.winner === team ? "won" : "lost"} ${stage} ${m.margin}`;
     });
     sentences[0] += `, then ${joinWords(rounds)}`;
