@@ -4,9 +4,9 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { HallBackdrop } from "@/components/ui/HallBackdrop";
 import { toast } from "@/components/ui/Toaster";
-import { checkBid, jumpBids, leader, nextBid, seatOf } from "@/lib/auction/rules";
+import { leader, seatOf } from "@/lib/auction/rules";
 import { sfx, soundPrefs } from "@/lib/audio";
-import type { GameAction, GameClient, TeamId } from "@/lib/types";
+import type { GameClient, TeamId } from "@/lib/types";
 import { HallStage } from "./HallStage";
 import { LotActions } from "./LotDetails";
 import { LotPanel } from "./LotPanel";
@@ -34,25 +34,17 @@ export default function AuctionRoom({ client }: { client: GameClient }) {
     const key = e.key.toLowerCase();
     if (key === "t") setOpenTeam((t) => (t ? null : (client.team ?? state.seats[0].team)));
     else if (key === "m") toggleSound(soundPrefs().fx || soundPrefs().voice);
-    else if (key === " " || key === "j" || key === "p") {
+    else if (key === " " || key === "p") {
       if (key === " " && el.closest("button, a, summary")) return; // Space already presses the focused control
       e.preventDefault();
       if (e.repeat) return;
-      const lot = auction.lot;
+      // One way to bid: the key presses the button. The phone's copy is in the page too, but hidden here.
+      if (key === " ") return [...document.querySelectorAll<HTMLButtonElement>("[data-raise]")].find((button) => button.checkVisibility())?.click();
+      const { lot } = auction;
       const team = client.team;
-      const seat = seatOf(state, team);
-      if (!lot || !team || !seat || auction.phase !== "bidding") return;
-      if (leader(lot)?.team === team) return;
-      const amount = key === "j" ? jumpBids(lot)[0] : nextBid(lot);
-      const action: GameAction = key === "p" ? { type: "pass", lot: lot.n } : { type: "bid", lot: lot.n, amount };
-      const check = key === "p" ? { ok: true as const } : checkBid(state, team, amount);
-      if (!check.ok) {
-        sfx.denied();
-        toast(check.message, "bad");
-        return;
-      }
-      if (key === "p") sfx.pass();
-      void client.send(action).then((r) => {
+      if (!lot || !team || !seatOf(state, team) || auction.phase !== "bidding" || leader(lot)?.team === team) return;
+      sfx.pass();
+      void client.send({ type: "pass", lot: lot.n }).then((r) => {
         if (!r.ok) {
           sfx.denied();
           toast(r.message, "bad");

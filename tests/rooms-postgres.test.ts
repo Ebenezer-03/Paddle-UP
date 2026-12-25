@@ -5,7 +5,8 @@ import { createGame } from "@/lib/auction/engine";
 import { defaultConfig } from "@/lib/auction/config";
 import { nextBid } from "@/lib/auction/rules";
 import { Hub, type LiveRoom } from "@/lib/server/hub";
-import { PostgresStore, type RoomRecord } from "@/lib/server/store";
+import { PostgresStore } from "@/lib/server/postgres";
+import type { RoomRecord } from "@/lib/server/store";
 import { FakeTab, gather, QUICK } from "./rooms-kit";
 
 const url = process.env.DATABASE_URL;

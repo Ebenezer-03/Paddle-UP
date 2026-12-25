@@ -57,19 +57,6 @@ export function nextBid(lot: Lot): number {
   return top ? top.amount + increment(top.amount) : lot.base;
 }
 
-/** The round number an auctioneer would hear shouted at or above this amount. */
-function roundCall(amount: number): number {
-  const unit = amount <= 100 ? 25 : amount <= 200 ? 50 : 100;
-  return Math.ceil(amount / unit) * unit;
-}
-
-/** Two bigger legal amounts for the jump buttons. */
-export function jumpBids(lot: Lot): number[] {
-  const first = roundCall(climb(nextBid(lot), 2));
-  const second = roundCall(climb(first, first >= 1000 ? 6 : 2));
-  return [first, second];
-}
-
 // ─────────────────────────────────────────────────────────────── the books
 
 export const isBowler = (p: Player): boolean => p.role === "BOWL" || p.role === "AR";
@@ -219,7 +206,10 @@ export function checkAmount(state: GameState, team: TeamId, amount: number): Act
   return OK;
 }
 
-/** Everything that could stop this table from calling this amount right now, in the order a player would care. */
+/**
+ * Everything that could stop a person from raising to this amount right now, in the order they would
+ * care. A raise is always exactly the next step, so of several paddles at one price only the first counts.
+ */
 export function checkBid(state: GameState, team: TeamId, amount: number): ActionResult {
   const auction = state.auction;
   if (state.stage !== "auction" || !auction) return refuse("wrong-stage", "There is no auction running.");
@@ -229,7 +219,10 @@ export function checkBid(state: GameState, team: TeamId, amount: number): Action
   if (auction.phase === "set-intro" || auction.phase === "reveal") return refuse("wrong-stage", "Bidding has not opened yet.");
   if (auction.phase !== "bidding") return refuse("stale-lot", "The hammer has already fallen.");
   if (seat.kind === "ai" || seat.autopilot) return refuse("not-allowed", "Autopilot is bidding for you. Switch it off to bid yourself.");
-  return checkAmount(state, team, amount);
+  const check = checkAmount(state, team, amount);
+  const next = auction.lot ? nextBid(auction.lot) : amount;
+  if (check.ok && amount !== next) return refuse("bad-increment", `One step at a time. The next bid is ${money(next)}.`);
+  return check;
 }
 
 /** What the auctioneer is saying: "once" with 40% of the hammer left, "twice" with 20%. Null when no bids are being taken. */

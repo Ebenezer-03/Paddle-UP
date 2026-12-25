@@ -73,8 +73,6 @@ export function readAction(raw: unknown): GameAction | Refusal {
       return isWhole(lot) && isWhole(raw.amount) ? { type, lot, amount: raw.amount } : NONSENSE;
     case "pass":
       return isWhole(lot) ? { type, lot } : NONSENSE;
-    case "proxy":
-      return isWhole(lot) && (raw.max === null || isWhole(raw.max)) ? { type, lot, max: raw.max } : NONSENSE;
     case "rtm-offer":
       return isWhole(lot) && isFlag(raw.use) ? { type, lot, use: raw.use } : NONSENSE;
     case "rtm-raise":

@@ -12,7 +12,7 @@ Take a franchise from the auction table to the final. Bid against your friends o
 
 1. Open **Host a private room**, choose a format and enter your manager name.
 2. Share the invite link or five-letter code. Each friend opens it in their own browser and takes a franchise. No account is required.
-3. Start the auction. Watch the paddles, remaining purses and overseas slots. Raise, pass, jump the price or leave a maximum bid with the auctioneer.
+3. Start the auction. Watch the paddles, remaining purses and overseas slots. One button raises to the next price. If two of you press together, the first to arrive has it and the other is offered the next price.
 4. Choose your batting order, keeper, captain, impact player and tactics. The game fills in missing lineups automatically.
 5. Watch the league and playoffs unfold. Select **Final result** to jump to the champion, score, winning margin and awards. On a phone, select **Play-offs** first.
 
@@ -39,7 +39,18 @@ Open [localhost:3000](http://localhost:3000). For a production build, run `npm r
 
 ### Multiplayer and deployment
 
-For a single local server, rooms can live in memory. For Vercel or multiple servers, set `DATABASE_URL` to a pooled PostgreSQL connection string. The app creates its `auction_rooms` table and expiry index on first use. Inactive rooms expire after a day.
+Every room needs one owner, so that paddles raised at the same moment are taken in order. Cloudflare's free plan gives each room its own [Durable Object](https://developers.cloudflare.com/durable-objects/), which is exactly that. No database needed:
+
+~~~sh
+npx wrangler login    # once, opens the browser
+npm run deploy        # builds and prints https://paddle-up.<you>.workers.dev
+~~~
+
+`npm run preview` runs the same thing on your own machine. The free plan covers about 28 hours of open rooms and 100,000 requests a day; a ten-player evening uses a small part of that.
+
+**Any single Node server** works too: `npm run build` and `npm start`. Rooms live in memory, so they end when it restarts.
+
+**Vercel or several servers** need `DATABASE_URL`, a pooled PostgreSQL connection string. The app creates its `auction_rooms` table on first use. Bids stay correct there but are noticeably slower with many bidders. Inactive rooms expire after a day everywhere.
 
 Set secrets in a local `.env.local` file or the hosting provider's environment settings. Keep them out of Git. Set `NEXT_PUBLIC_SITE_URL` to the public origin for link previews. On Vercel, use the Next.js preset and redeploy after changing environment variables.
 
@@ -52,12 +63,12 @@ Set secrets in a local `.env.local` file or the hosting provider's environment s
 | `npm run check:room -- 3000` | Two sessions joining and bidding on a running local server |
 | `node scripts/check-solo.mjs 3000` | Chrome walkthrough at phone and laptop widths, from bidding to the final |
 
-Set `ROOMS_URL` to a running test origin to include the four-player reconnect and shared-result test. The PostgreSQL integration tests need `DATABASE_URL` in the test process. Use a dedicated test database because the suite exercises expired-room cleanup.
+Set `ROOMS_URL` to a running test origin to include ten people pressing at the same moment and the four-player reconnect and shared-result test. The PostgreSQL integration tests need `DATABASE_URL` in the test process. Use a dedicated test database because the suite exercises expired-room cleanup.
 
 ## Inside the game
 
 - [Auction engine](lib/auction) handles bid increments, budget reserves, accelerated lots and right-to-match decisions.
-- [Rooms](lib/server) use a server-owned clock, event streams and revision checks to settle simultaneous bids.
+- [Rooms](lib/server) have one owner each, a server-owned clock and event streams. [On Cloudflare](cloudflare) the owner is a Durable Object.
 - [Simulator](lib/sim) uses historical player profiles, venues and a shared seed for repeatable results.
 - [Three.js scenes](components/three) render the auction hall, managers and trophy. Run `npm run art` to regenerate stills using Chrome.
 

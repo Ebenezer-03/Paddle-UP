@@ -96,7 +96,7 @@ export default function HowToPlayPage() {
           </p>
         </Part>
 
-        <Part id="bidding" title="The price climbs a ladder" lead="You never type a number. Each raise is the next rung, and the rungs get wider as the price goes up. If you want to frighten the room, jump a few.">
+        <Part id="bidding" title="The price climbs a ladder" lead="You never type a number. Each raise is the next rung, and the rungs get wider as the price goes up. There is one button, and it always offers the next one.">
           <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <LadderTry rungs={RUNGS} limit={23} />
             <div>
@@ -112,7 +112,7 @@ export default function HowToPlayPage() {
                 ))}
               </dl>
               <p className="mt-6 text-slate">
-                Busy? Leave a limit with the auctioneer and your paddle goes up by itself, one rung at a time, until it gets there.
+                Two paddles for the same price? The first to reach the auctioneer has it. The other pays nothing, and the button moves on to the next rung.
               </p>
             </div>
           </div>

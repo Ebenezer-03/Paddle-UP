@@ -4,7 +4,7 @@ import { hash, makeRng } from "../rng";
 import type { AiLevel, GameState, Player, Ratings, Seat, TeamId } from "../types";
 import { isKeeper, sensibleGaps } from "./allot";
 import { floorOf, type Dice } from "./hidden";
-import { climb, isBot, isBowler, jumpBids, leader, maxBid, nextBid, rungBelow, seatOf } from "./rules";
+import { climb, isBot, isBowler, leader, maxBid, nextBid, rungBelow, seatOf } from "./rules";
 import { ageOf, groupOf, marketOf, quality, shape, usualSquad, type Group, type Market, type Split } from "./value";
 
 /** Invented people who run the tables nobody took. */
@@ -28,8 +28,6 @@ interface Creed {
   taste(p: Player, r: Ratings): number;
   /** Pays this much more early in the evening, and as much less late. */
   tempo: number;
-  /** How often it calls more than the next step while the price is low. */
-  jump: number;
   /** The most it puts on one player, as a share of the opening purse. */
   cheque: number;
 }
@@ -42,20 +40,20 @@ const olderThan = (p: Player, years: number) => (ageOf(p) ?? 28) >= years;
 const topOrder = (p: Player) => p.pos <= 3;
 
 const CREEDS: Record<TeamId, Creed> = {
-  CSK: { taste: (p) => (spins(p) ? 1.16 : 1) * (p.career.m >= 100 ? 1.08 : olderThan(p, 24) ? 1 : 0.92), tempo: 0, jump: 0.03, cheque: 0.2 },
-  DC: { taste: (p) => (bats(p) && !olderThan(p, 26) ? 1.2 : olderThan(p, 33) ? 0.92 : 1), tempo: 0.1, jump: 0.07, cheque: 0.22 },
-  GT: { taste: () => 1, tempo: -0.14, jump: 0, cheque: 0.17 },
-  KKR: { taste: (p) => (spins(p) ? 1.14 : hits(p) ? 1.12 : 0.97), tempo: 0.03, jump: 0.08, cheque: 0.27 },
-  LSG: { taste: (p) => (quick(p) ? 1.18 : bats(p) && p.bat === "L" ? 1.1 : 0.95), tempo: 0, jump: 0.05, cheque: 0.22 },
-  MI: { taste: (p, r) => (r.ovr >= 86 ? 1.09 : 0.97) * (quick(p) && r.ovr >= 80 ? 1.12 : 1), tempo: 0.05, jump: 0.08, cheque: 0.24 },
-  PBKS: { taste: () => 1.05, tempo: 0.1, jump: 0.14, cheque: 0.25 },
-  RCB: { taste: (p) => (bats(p) && p.pos <= 4 ? 1.17 : bats(p) ? 1.02 : 0.9), tempo: 0.05, jump: 0.06, cheque: 0.22 },
-  RR: { taste: (p, r) => (p.capped ? 1 : 1.25) * (r.ovr >= 88 ? 0.93 : 1), tempo: -0.06, jump: 0.02, cheque: 0.19 },
-  SRH: { taste: (p) => (bats(p) && p.overseas ? 1.18 : hits(p) ? 1.08 : 0.97), tempo: 0.05, jump: 0.1, cheque: 0.22 },
+  CSK: { taste: (p) => (spins(p) ? 1.16 : 1) * (p.career.m >= 100 ? 1.08 : olderThan(p, 24) ? 1 : 0.92), tempo: 0, cheque: 0.2 },
+  DC: { taste: (p) => (bats(p) && !olderThan(p, 26) ? 1.2 : olderThan(p, 33) ? 0.92 : 1), tempo: 0.1, cheque: 0.22 },
+  GT: { taste: () => 1, tempo: -0.14, cheque: 0.17 },
+  KKR: { taste: (p) => (spins(p) ? 1.14 : hits(p) ? 1.12 : 0.97), tempo: 0.03, cheque: 0.27 },
+  LSG: { taste: (p) => (quick(p) ? 1.18 : bats(p) && p.bat === "L" ? 1.1 : 0.95), tempo: 0, cheque: 0.22 },
+  MI: { taste: (p, r) => (r.ovr >= 86 ? 1.09 : 0.97) * (quick(p) && r.ovr >= 80 ? 1.12 : 1), tempo: 0.05, cheque: 0.24 },
+  PBKS: { taste: () => 1.05, tempo: 0.1, cheque: 0.25 },
+  RCB: { taste: (p) => (bats(p) && p.pos <= 4 ? 1.17 : bats(p) ? 1.02 : 0.9), tempo: 0.05, cheque: 0.22 },
+  RR: { taste: (p, r) => (p.capped ? 1 : 1.25) * (r.ovr >= 88 ? 0.93 : 1), tempo: -0.06, cheque: 0.19 },
+  SRH: { taste: (p) => (bats(p) && p.overseas ? 1.18 : hits(p) ? 1.08 : 0.97), tempo: 0.05, cheque: 0.22 },
 };
 
 /** Autopilot on somebody else's table: no favourites, no fireworks. */
-const NEUTRAL: Creed = { taste: () => 1, tempo: 0, jump: 0.03, cheque: 0.21 };
+const NEUTRAL: Creed = { taste: () => 1, tempo: 0, cheque: 0.21 };
 
 /** The highest of several opinions wins a player, so every table has to aim a little below its own. */
 const CALM = 0.87;
@@ -202,11 +200,10 @@ export function waitsWithCard(state: GameState, seat: Seat): boolean {
   return fixed(state, "wait", seat.team, lot.player) < characterOf(state, seat).nerve.patience;
 }
 
-/** How far this table's paddle goes up on this lot: its own limit, or the one a person left with the auctioneer. */
+/** How far this table's paddle goes up by itself on this lot. People raise their own. */
 export function paddleLimit(state: GameState, seat: Seat): number {
-  const { limits, proxies } = floorOf(state).hidden;
-  if (!isBot(seat)) return proxies[seat.team] ?? 0;
-  return waitsWithCard(state, seat) ? 0 : (limits[seat.team] ?? 0);
+  if (!isBot(seat) || waitsWithCard(state, seat)) return 0;
+  return floorOf(state).hidden.limits[seat.team] ?? 0;
 }
 
 /** Of the tables that would go on, whose paddle goes up next, at what price, and after how long. */
@@ -232,8 +229,7 @@ export function nextPaddle(
   const theirs = holder && isBot(holder) ? (floorOf(state).hidden.limits[holder.team] ?? 0) / price : 2;
   const ease = Math.min(own(seat), theirs);
   let delay: number;
-  if (!isBot(seat)) delay = die.between(500, 900);
-  else if (!top) delay = own(seat) > 1.8 ? die.between(500, 1500) : die.between(1100, 3400);
+  if (!top) delay = own(seat) > 1.8 ? die.between(500, 1500) : die.between(1100, 3400);
   else if (own(seat) < 1.06) delay = die.roll() < 0.15 ? state.config.hammer * die.between(810, 920) : die.between(1300, 3000);
   else if (ease >= 1.7) delay = die.between(450, 800);
   else if (ease >= 1.2) delay = die.between(550, 1150);
@@ -245,24 +241,17 @@ export function nextPaddle(
     delay += mayAnswer ? die.between(1600, 3800) : die.between(350, 1100);
   }
 
-  return { team: seat.team, amount: isBot(seat) ? callOf(state, seat, ease, people, die) : price, delay };
+  return { team: seat.team, amount: people ? price : callOf(state, seat, ease, die), delay };
 }
 
-/** The next step, or a bigger number while the price is nowhere near what either table would pay. */
-function callOf(state: GameState, seat: Seat, ease: number, people: boolean, die: Dice): number {
+/** With no person to race against, AI tables get to the point while the price is low. */
+function callOf(state: GameState, seat: Seat, ease: number, die: Dice): number {
   const { lot } = floorOf(state);
   if (!lot) return 0;
   const price = nextBid(lot);
-  const ceiling = paddleLimit(state, seat) * 0.62;
-  const { jump } = characterOf(state, seat).creed;
-  if (lot.bids.length && ease > 1.9 && die.roll() < (people ? 0.05 + jump * 1.4 : 0.3)) {
-    const calls = jumpBids(lot).filter((call) => call <= ceiling);
-    return calls.at(die.roll() < 0.3 ? -1 : 0) ?? price;
-  }
-  // With nobody to put on a show for, they get to the point.
-  const steps = people || ease < 1.4 ? 1 : 2 + Math.floor(die.roll() * 2);
-  const amount = climb(price, steps - 1);
-  return lot.bids.length && amount <= ceiling ? amount : price;
+  if (!lot.bids.length || ease < 1.4) return price;
+  const amount = climb(price, 1 + Math.floor(die.roll() * 2));
+  return amount <= paddleLimit(state, seat) * 0.62 ? amount : price;
 }
 
 function pickOne(seats: Seat[], weight: (seat: Seat) => number, die: Dice): Seat {

@@ -5,7 +5,7 @@ import { defaultConfig } from "@/lib/auction/config";
 import { makeRng } from "@/lib/rng";
 import type { GameAction, GameState, Lineup, Player, TeamId } from "@/lib/types";
 import { player } from "@/lib/players";
-import { fails, find, findMany, floor, freeze, lobby, room, send, START, until, withSquad } from "./fixtures/auction";
+import { bidUpTo, fails, find, findMany, floor, freeze, lobby, room, send, START, until, withSquad } from "./fixtures/auction";
 
 const bid = (amount: number, lot = 1): GameAction => ({ type: "bid", lot, amount });
 const pass = (lot = 1): GameAction => ({ type: "pass", lot });
@@ -63,15 +63,16 @@ test("bids: ladder, own bids, stale lots, late clicks, timer", () => {
   assert.equal(fails(state, "CSK", pass(), now).error, "already-leading");
   assert.equal(fails(state, "MI", bid(100), now).error, "bid-too-low");
   now += 7000;
-  state = send(state, "MI", bid(200), now);
+  assert.equal(fails(state, "MI", bid(200), now).error, "bad-increment", "one step at a time, whatever the browser sends");
+  state = send(state, "MI", bid(110), now);
   assert.equal(floor(state).phaseEndsAt, now + state.config.hammer * 1000, "every bid starts the hammer again");
-  assert.deepEqual(floor(state).lot?.bids.map((b) => b.kind), ["open", "jump"]);
+  assert.deepEqual(floor(state).lot?.bids.map((b) => b.kind), ["open", "raise"]);
   const ends = floor(state).phaseEndsAt;
-  assert.equal(fails(state, "CSK", bid(220), ends).error, "stale-lot", "too late");
+  assert.equal(fails(state, "CSK", bid(120), ends).error, "stale-lot", "too late");
   state = advance(state, ends);
   assert.equal(floor(state).phase, "sold");
-  assert.deepEqual(floor(state).books.MI.squad, [{ player: others[0].id, price: 200, lot: 1, via: "hammer" }]);
-  assert.equal(floor(state).books.MI.purse, state.config.purse - 200);
+  assert.deepEqual(floor(state).books.MI.squad, [{ player: others[0].id, price: 110, lot: 1, via: "hammer" }]);
+  assert.equal(floor(state).books.MI.purse, state.config.purse - 110);
   assert.equal(floor(state).results[0].under, "CSK");
 });
 
@@ -97,23 +98,18 @@ test("when everybody passes the lot closes at once as unsold", () => {
   assert.equal(floor(advance(state, now)).phase, "unsold");
 });
 
-test("a limit left with the auctioneer raises one step at a time and stops", () => {
-  let { state, now } = until(room(["CSK", "MI"], { rtmCards: 0 }, [find((p) => p.base.now === 200)]), "bidding");
-  assert.equal(fails(state, "CSK", { type: "proxy", lot: 1, max: 199 }, now).error, "bid-too-low");
-  assert.equal(fails(state, "CSK", { type: "proxy", lot: 1, max: 100_000 }, now).error, "over-purse");
-  state = send(state, "CSK", { type: "proxy", lot: 1, max: 265 }, now);
-  assert.equal(redact(state, "CSK").auction?.myProxy, 265);
-  assert.equal(redact(state, "MI").auction?.myProxy, null);
-  state = advance(state, now + 1000);
-  assert.deepEqual(floor(state).lot?.bids.map((b) => b.amount), [200]);
-  now += 1500;
-  state = advance(send(state, "MI", bid(220), now), now + 1000);
-  assert.deepEqual(floor(state).lot?.bids.map((b) => b.amount), [200, 220, 240]);
-  now += 1500;
-  state = send(state, "MI", bid(260), now);
-  state = advance(state, floor(state).phaseEndsAt);
-  assert.equal(floor(state).results[0].team, "MI", "the next step would pass the limit");
-  assert.equal(floor(state).results[0].price, 260);
+test("ten tables press for the same price: the first one has it, the others spent nothing", () => {
+  const all: TeamId[] = ["CSK", "DC", "GT", "KKR", "LSG", "MI", "PBKS", "RCB", "RR", "SRH"];
+  const { state: open, now } = until(room(all, { rtmCards: 0 }, [find((p) => p.base.now === 200)]), "bidding");
+  let state = send(open, "CSK", bid(200), now);
+  const answers = all.map((team) => {
+    const out = act(state, team.toLowerCase(), bid(220), now + 500);
+    state = out.state;
+    return out.result.ok ? "ok" : out.result.error;
+  });
+  assert.deepEqual(answers, ["already-leading", "ok", ...Array(8).fill("bid-too-low")]);
+  assert.deepEqual(floor(state).lot?.bids.map((b) => [b.team, b.amount]), [["CSK", 200], ["DC", 220]]);
+  assert.equal(floor(state).phaseEndsAt, now + 500 + state.config.hammer * 1000, "a refused paddle does not touch the hammer");
 });
 
 test("a table that is done sits out every lot until it says otherwise", () => {
@@ -133,7 +129,7 @@ test("a table that is done sits out every lot until it says otherwise", () => {
 
 function atOffer(cards = 1): { state: GameState; now: number } {
   const { state, now } = until(room(["CSK", "MI"], { rtmCards: cards }, [csk200]), "bidding");
-  const sold = send(state, "MI", bid(400), now);
+  const sold = bidUpTo(state, "MI", "CSK", 400, now);
   const ends = floor(sold).phaseEndsAt;
   return { state: advance(sold, ends), now: ends };
 }
@@ -174,9 +170,9 @@ test("right to match: used, with every answer the buyer and the old franchise ca
 });
 
 test("right to match: not offered at a price the old franchise cannot pay", () => {
-  const { state, now } = until(room(["CSK", "MI"], { rtmCards: 1 }, [csk200]), "bidding");
+  const { state, now } = until(room(["CSK", "MI", "RR"], { rtmCards: 1 }, [csk200]), "bidding");
   const poor = withSquad(state, "CSK", [], 600);
-  assert.equal(floor(advance(send(poor, "MI", bid(400), now), now + 60_000)).results[0].via, "hammer");
+  assert.equal(floor(advance(bidUpTo(poor, "MI", "RR", 400, now), now + 60_000)).results[0].via, "hammer");
 });
 
 // ──────────────────────────────────────────────────── pausing, leaving, clocks
@@ -268,21 +264,14 @@ test("advance and refused actions return the same reference when nothing happene
 // ───────────────────────────────────────────────────────────────── secrets
 
 test("redact: nothing secret gets out, and two games that differ only in secrets look the same", () => {
-  const { state, now } = until(room(["CSK", "MI"], { aiFill: true, tables: 6 }, [csk200]), "reveal");
-  const a = send(state, "CSK", { type: "proxy", lot: 1, max: 500 }, now);
-  const b = send(state, "CSK", { type: "proxy", lot: 1, max: 900 }, now);
-  assert.equal(a.rev, b.rev);
-  const hidden = { ...floor(b).hidden, rng: 99, limits: { RR: 12345 } };
-  const other = { ...b, seed: 4242, auction: { ...floor(b), hidden } };
-  for (const viewer of ["MI", null] as const) {
-    const seen = redact(freeze(a), viewer);
-    assert.deepEqual(seen, redact(other, viewer));
-    assert.equal(seen.seed, 0);
-    assert.equal(seen.auction?.hidden, null);
-    assert.equal(seen.auction?.myProxy, null);
-  }
-  assert.equal(redact(other, "CSK").auction?.myProxy, 900);
-  assert.equal(nextEventAt(redact(a, "MI")), floor(a).phaseEndsAt);
+  const { state } = until(room(["CSK", "MI"], { aiFill: true, tables: 6 }, [csk200]), "reveal");
+  const hidden = { ...floor(state).hidden, rng: 99, limits: { RR: 12345 } };
+  const other = { ...state, seed: 4242, auction: { ...floor(state), hidden } };
+  const seen = redact(freeze(state));
+  assert.deepEqual(seen, redact(other));
+  assert.equal(seen.seed, 0);
+  assert.equal(seen.auction?.hidden, null);
+  assert.equal(nextEventAt(seen), floor(state).phaseEndsAt);
 });
 
 // ────────────────────────────────────────────────────────────── bad input
@@ -421,11 +410,4 @@ test("fast forward: lot, set and the whole auction, with the person sitting out"
   step = fastForward(step.state, step.now, "end", "GT");
   assert.equal(step.state.stage, "lineups");
   assert.ok(floor(step.state).books.GT.squad.filter((s) => s.via !== "allotted").length >= 10, "autopilot filled the squad");
-});
-
-test("fast forward respects a limit left with the auctioneer", () => {
-  const { state, now } = until(room(["CSK", "MI"], { rtmCards: 0 }, [csk200]), "bidding");
-  const left = send(state, "CSK", { type: "proxy", lot: 1, max: 300 }, now);
-  const { state: after } = fastForward(send(left, "MI", { type: "pass", lot: 1 }, now), now, "lot", "CSK");
-  assert.deepEqual([floor(after).results[0].team, floor(after).results[0].price], ["CSK", base]);
 });

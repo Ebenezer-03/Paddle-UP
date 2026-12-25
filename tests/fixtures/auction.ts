@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { applyConfig, defaultConfig } from "@/lib/auction/config";
 import { act, advance, createGame, join, nextEventAt } from "@/lib/auction/engine";
+import { climb, nextBid } from "@/lib/auction/rules";
 import { PLAYERS } from "@/lib/players";
 import type { ActionResult, AuctionPhase, AuctionState, GameAction, GameConfig, GameState, Player, TeamId } from "@/lib/types";
 
@@ -32,6 +33,16 @@ export function fails(state: GameState, who: TeamId, action: GameAction, now: nu
   assert.ok(!result.ok, `${JSON.stringify(action)} should be refused`);
   assert.ok(result.message.length > 5);
   return result;
+}
+
+/** Two tables raise in turn, one step at a time, until `winner` holds the top bid at this price. */
+export function bidUpTo(state: GameState, winner: TeamId, other: TeamId, price: number, now: number): GameState {
+  const { lot } = floor(state);
+  assert.ok(lot);
+  const steps = [nextBid(lot)];
+  while (steps[steps.length - 1] < price) steps.push(climb(steps[steps.length - 1], 1));
+  assert.equal(steps.at(-1), price, "a price on the ladder");
+  return steps.reduce((s, amount, i) => send(s, (steps.length - i) % 2 ? winner : other, { type: "bid", lot: lot.n, amount }, now), state);
 }
 
 /** A lobby with these people at their tables. The first one is the host. */

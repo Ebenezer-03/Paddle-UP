@@ -43,9 +43,10 @@ export class Limits {
   readonly join = new Buckets(30, 1 / 4);
   /** Codes that do not exist: somebody is guessing. */
   readonly miss = new Buckets(30, 1 / 10);
-  /** Previews, snapshots and streams. */
+  /** Everything asked of a room: by member, and by address for people who are not in it. */
   readonly read = new Buckets(150, 20);
-  readonly act = new Buckets(16, 6);
+  /** Faster than anybody can tap, so a bidding war never locks a person out. */
+  readonly act = new Buckets(40, 15);
   readonly talk = new Buckets(6, 1 / 2);
 
   tidy(now: number): void {

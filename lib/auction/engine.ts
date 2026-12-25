@@ -13,7 +13,6 @@ import {
   answerMatch,
   answerOffer,
   floorDueAt,
-  leaveLimit,
   moveClock,
   namePrice,
   openFloor,
@@ -23,9 +22,9 @@ import {
   resumeFloor,
   tick,
 } from "./floor";
-import { floorOf, withFloor, type Hidden } from "./hidden";
+import { floorOf, withFloor } from "./hidden";
 import { readAction, readName } from "./read";
-import { affordable, checkBid, isBot, leader, maxBid, nextBid, onLadder, refuse, seatOf, signingBlock, type Refusal } from "./rules";
+import { checkBid, isBot, leader, maxBid, onLadder, refuse, seatOf, type Refusal } from "./rules";
 
 export { EMOTES } from "./rules";
 
@@ -167,17 +166,15 @@ export function shiftClock(state: GameState, by: number): GameState {
   return bump(next);
 }
 
-/** What one table is allowed to know. The seed goes too: with it anybody could work out what the AI tables will pay. */
-export function redact(state: GameState, team: TeamId | null): GameState {
+/** What the tables are allowed to know. The seed goes too: with it anybody could work out what the AI tables will pay. */
+export function redact(state: GameState): GameState {
   const { auction } = state;
-  if (!auction) return { ...state, seed: 0 };
-  const proxies = (auction.hidden as Hidden | null)?.proxies;
-  return { ...state, seed: 0, auction: { ...auction, hidden: null, myProxy: (team && proxies?.[team]) ?? null } };
+  return { ...state, seed: 0, auction: auction && { ...auction, hidden: null } };
 }
 
 /**
  * Solo play: settle the lot on the block, everything up to the next set, or the whole auction, without
- * waiting for the clock. The person's table sits out unless it is on autopilot or has left a limit;
+ * waiting for the clock. The person's table sits out unless it is on autopilot;
  * "end" switches the autopilot on. Returns the engine time it got to.
  */
 export function fastForward(
@@ -216,12 +213,12 @@ export function fastForward(
   return { state: current, now: t };
 }
 
-/** Takes a person's paddle down for the lot on the block, unless they hold the top bid or left a limit. */
+/** Takes a person's paddle down for the lot on the block, unless they hold the top bid. */
 function sitOut(state: GameState, team: TeamId | null, t: number): GameState {
-  const { phase, lot, hidden } = floorOf(state);
+  const { phase, lot } = floorOf(state);
   const seat = seatOf(state, team);
   if (!seat || isBot(seat) || !lot || (phase !== "reveal" && phase !== "bidding")) return state;
-  if (leader(lot)?.team === seat.team || hidden.proxies[seat.team] || lot.out.includes(seat.team)) return state;
+  if (leader(lot)?.team === seat.team || lot.out.includes(seat.team)) return state;
   return bump(putDown(state, seat.team, t));
 }
 
@@ -245,7 +242,6 @@ const NEEDS_STAGE: Partial<Record<GameAction["type"], Stage>> = {
   start: "lobby",
   bid: "auction",
   pass: "auction",
-  proxy: "auction",
   "rtm-offer": "auction",
   "rtm-raise": "auction",
   "rtm-match": "auction",
@@ -368,7 +364,7 @@ function rematch(state: GameState): GameState {
 
 type TableAction = Extract<
   GameAction,
-  { type: "bid" | "pass" | "proxy" | "rtm-offer" | "rtm-raise" | "rtm-match" | "autopilot" | "done" }
+  { type: "bid" | "pass" | "rtm-offer" | "rtm-raise" | "rtm-match" | "autopilot" | "done" }
 >;
 
 const changeSeat = (state: GameState, seat: Seat, change: Partial<Seat>, t: number): GameState =>
@@ -392,9 +388,8 @@ function atTheTable(state: GameState, me: Member, action: TableAction, t: number
   if (pausedAt !== null) return refuse("wrong-stage", "The auction is paused.");
   if (seat.autopilot) return refuse("not-allowed", "Autopilot is playing for you. Switch it off first.");
 
-  if (action.type === "pass" || action.type === "proxy") {
+  if (action.type === "pass") {
     if (phase !== "reveal" && phase !== "bidding") return refuse("stale-lot", "The hammer has already fallen.");
-    if (action.type === "proxy") return setProxy(state, seat, action.max, t);
     if (leader(lot)?.team === seat.team) return refuse("already-leading", "You hold the top bid, so you are still in.");
     return putDown(state, seat.team, t);
   }
@@ -411,19 +406,6 @@ function atTheTable(state: GameState, me: Member, action: TableAction, t: number
     if (action.amount > most) return refuse("over-purse", `${money(most)} is your limit.`);
   }
   return namePrice(state, action.amount, t);
-}
-
-function setProxy(state: GameState, seat: Seat, max: number | null, t: number): GameState | Refusal {
-  const { lot, books } = floorOf(state);
-  if (!lot || max === null) return leaveLimit(state, seat.team, null, t);
-  const book = books[seat.team];
-  const block = signingBlock(book, state.config, player(lot.player));
-  if (block) return block;
-  const least = nextBid(lot);
-  if (max < least) return refuse("bid-too-low", `Bidding is past that. The next bid is ${money(least)}.`);
-  const most = affordable(book, state.config, lot.base);
-  if (max > most) return refuse("over-purse", most ? `${money(most)} is the most you can spend on him.` : "You cannot afford him.");
-  return leaveLimit(state, seat.team, max, t);
 }
 
 // ──────────────────────────────────────────────────────── the XI and the season

@@ -1,11 +1,13 @@
 /**
- * Four people play an Express auction on a running server, at real speed. After LIVE_SECONDS (35) they
+ * Against a running server. First ten people press for the same price at the same moment, for
+ * RACE_SECONDS (20). Then four people play an Express auction on a running server, at real speed. After LIVE_SECONDS (35) they
  * all stop buying, which closes the auction. A few hundred seconds lets it run its natural course.
  * ROOMS_URL=http://localhost:3000 node --import tsx --test tests/rooms-live.test.ts
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextBid } from "@/lib/auction/rules";
+import { checkBid, nextBid } from "@/lib/auction/rules";
+import { TEAM_IDS } from "@/lib/teams";
 import { autoLineup, simulateSeason } from "@/lib/sim";
 import { applyDelta, readEvents, type StreamEvents } from "@/lib/net/wire";
 import type { GameAction, GameState, TeamId } from "@/lib/types";
@@ -64,6 +66,52 @@ class Person {
   };
 }
 
+const middle = (list: number[], q: number) => Math.round(list.sort((a, b) => a - b)[Math.floor((list.length - 1) * q)]);
+
+test("ten people press at the same moment: one bid each time, on every screen, at once", { skip: !site && "ROOMS_URL is not set", timeout: 120_000 }, async (t) => {
+  const people = TEAM_IDS.map((team) => new Person(team));
+  const { code } = await people[0].post("", { name: "Host", config: { format: "mega", purse: 20000, aiFill: false } });
+  for (const person of people.slice(1)) await person.post(`/${code}/join`, { name: person.name });
+  const watching = people.map((person) => person.watch(code));
+  t.after(async () => {
+    people.forEach((p) => p.stop());
+    await Promise.allSettled(watching);
+    for (const p of people) await p.post(`/${code}/leave`, {});
+  });
+  for (const [i, person] of people.entries()) assert.ok((await person.act(code, { type: "sit", team: TEAM_IDS[i] })).ok);
+  assert.ok((await people[0].act(code, { type: "start" })).ok);
+
+  const answered: number[] = [];
+  const shown: number[] = [];
+  let rounds = 0;
+  const end = Date.now() + Number(process.env.RACE_SECONDS ?? 20) * 1000;
+  while (Date.now() < end) {
+    await new Promise((done) => setTimeout(done, 150));
+    const { rev, auction } = people[0].state ?? {};
+    const lot = auction?.lot;
+    if (!lot || auction.phase !== "bidding" || people.some((p) => p.state?.rev !== rev)) continue;
+    const amount = nextBid(lot);
+    const racers = people.filter((p, i) => checkBid(p.state!, TEAM_IDS[i], amount).ok);
+    if (racers.length < 2) continue;
+    rounds++;
+    const start = performance.now();
+    const answers = await Promise.all(
+      racers.map((p) => p.act(code, { type: "bid", lot: lot.n, amount }).then((answer) => (answered.push(performance.now() - start), answer))),
+    );
+    assert.deepEqual(answers.map((a) => a.error ?? "ok").sort(), [...Array(racers.length - 1).fill("bid-too-low"), "ok"], "one paddle counts, the others were simply later");
+    while (people.some((p) => p.state!.rev < answers[0].rev) && performance.now() - start < 3000) await new Promise((done) => setTimeout(done, 1));
+    shown.push(performance.now() - start);
+    for (const p of people) {
+      const bids = p.state!.auction!.lot!.bids;
+      assert.equal(p.state!.auction!.lot!.n, lot.n);
+      assert.equal(bids.filter((bid) => bid.amount === amount).length, 1);
+      assert.equal(new Set(bids.map((bid) => bid.amount)).size, bids.length, "no price is ever taken twice");
+    }
+  }
+  assert.ok(rounds > 10, `only ${rounds} rounds`);
+  t.diagnostic(`${rounds} rounds, ${answered.length} presses; answered in ${middle(answered, 0.5)} ms (p95 ${middle(answered, 0.95)}); on all ten screens after ${middle(shown, 0.5)} ms (p95 ${middle(shown, 0.95)})`);
+});
+
 test("a whole auction on a running server", { skip: !site && "ROOMS_URL is not set", timeout: 15 * 60_000 }, async (t) => {
   const people = ["Asha", "Ben", "Chen", "Dev"].map((name) => new Person(name));
   const { code } = await people[0].post("", { name: "Asha", config: { format: "express", hammer: 5, minSquad: 12, maxSquad: 12, aiFill: false } });
@@ -118,7 +166,8 @@ test("a whole auction on a running server", { skip: !site && "ROOMS_URL is not s
   for (const [i, person] of people.entries()) {
     const squad = first.books[TEAMS[i]].squad.map(s => s.player);
     const lineup = autoLineup(squad, person.state!.config.era);
-    assert.ok((await person.act(code, {type:"lineup", lineup})).ok);
+    const answer = await person.act(code, {type:"lineup", lineup});
+    assert.ok(answer.ok, answer.error);
   }
   if (people[0].state?.stage === "lineups") await people[0].act(code, {type:"begin-season"});
   const deadline = Date.now() + 20000;
