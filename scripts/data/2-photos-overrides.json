@@ -1,0 +1,49 @@
+{
+  "identity": {
+    "1399b39c": {"qid": "Q23761384", "wiki": "Anmolpreet Singh", "names": ["Anmolpreet Singh"], "images": ["Anmolpreet Singh 2.jpg"]},
+    "9a5f2863": {"qid": "Q117465331", "wiki": "Mohit Rathee", "names": ["Mohit Rathee"]},
+    "b5797845": {"qid": "Q131324669", "wiki": "Priyansh Arya", "names": ["Priyansh Arya"]},
+    "60aa2db3": {"qid": "Q131807343", "wiki": "Lhuan-dre Pretorius", "names": ["Lhuan-dre Pretorius"]},
+    "13fc5c6d": {"qid": "Q133822216", "wiki": "Digvesh Rathi", "names": ["Digvesh Rathi", "Digvesh Singh Rathi"]},
+    "5ffc0565": {"qid": "Q133543335", "wiki": "Vipraj Nigam", "names": ["Vipraj Nigam"]},
+    "e3851766": {"qid": "Q135649635", "wiki": "Kunal Singh Rathore", "names": ["Kunal Singh Rathore", "Kunal Rathore"]},
+    "dee07622": {"qid": "Q135654226", "wiki": "Ramakrishna Ghosh", "names": ["Ramakrishna Ghosh"]},
+    "f12fe2a1": {"qid": "Q137432241", "wiki": "Tejasvi Dahiya", "names": ["Tejasvi Dahiya", "Tejasvi Singh Dahiya"]},
+    "1c84109e": {"qid": "Q137575753", "wiki": "Mukul Choudhary", "names": ["Mukul Choudhary"]},
+    "9e6032fa": {"qid": "Q139678542", "wiki": "Danish Malewar", "names": ["Danish Malewar"]},
+    "c1e53c3f": {"qid": "Q142956671", "wiki": "Ravichandran Smaran", "names": ["Ravichandran Smaran", "Smaran Ravichandran"]},
+    "531f0278": {"qid": "Q6437363", "wiki": "Krishmar Santokie", "names": ["Krishmar Santokie"]},
+    "e1d9ae9c": {"names": ["Shivam Singh"]},
+    "82c10dac": {"names": ["Abhinandan Singh"]},
+    "133bbd61": {"names": ["Brijesh Sharma"]},
+    "7b44eb3e": {"names": ["Shivang Kumar"]},
+    "2b801189": {"names": ["Mayank Rawat"]},
+    "02dfebbe": {"names": ["Yash Raj Punja"]},
+    "e48a4814": {"names": ["Krish Bhagat"]},
+    "926c7443": {"names": ["Sahil Parakh"]},
+    "548516a6": {"names": ["Ravi Singh"]},
+    "0d232ffd": {"names": ["Musavir Khote"]},
+    "38f2c66c": {"names": ["Vikrant Yeligati"]},
+    "7c390b03": {"names": ["Rahil Shaikh"]}
+  },
+  "use": {
+    "b2b50355": {"file": "Shubek Gill (right) with L Balaji (left).jpg", "at": [0.392, 0.286], "why": "caption: Balaji on the left"},
+    "7c3c0337": {"file": "Auqib Nabi bowling in a Ranji Trophy 2024-25 match against Meghalaya in Shillong.jpg", "at": [0.712, 0.294], "why": "he is the bowler"},
+    "9a158001": {"file": "Azhar Mahmood.jpg", "at": [0.554, 0.45], "why": "caption: on the right"},
+    "2e171977": {"file": "Axar.Patel.jpg", "at": [0.519, 0.382], "why": "the sharp foreground figure the title names"},
+    "bb351c23": {"file": "2018.01.06.17.47.32-Moeen Ali (38876905344) (cropped).jpg", "at": [0.487, 0.227], "why": "the sharp foreground figure the title names"},
+    "f836b33d": {"file": "1 35 Tom Kohler-Cadmore.jpg", "at": [0.265, 0.257], "why": "the sharp foreground figure the title names"},
+    "8ba8195d": {"file": "Virender Sehwag at the NDTV Marks for Sports event 13.jpg", "at": [0.44, 0.23], "why": "the sharp foreground figure the title names"},
+    "91a4a398": {"file": "Shri Zaheer Khan (Cricket), in 2011 (cropped).jpg", "at": [0.429, 0.295], "why": "the sharp foreground figure the title names"},
+    "b0482a1d": {"file": "Tilak Varma in March 2026.png", "at": [0.527, 0.353], "why": "the sharp foreground figure the title names"}
+  },
+  "ban": {
+    "c8179c68": ["Shadab Jakati in 2016 (01).jpg"],
+    "f89d3b11": ["Sameer rizvi With Rashid Zirak.jpg"],
+    "4b57e452": ["Murali Vijay 1 (cropped).jpg"],
+    "b69e69ed": ["Ashley Noffke 2010.jpg"],
+    "ae78bc32": ["Mpsgoni.jpg"],
+    "7ca5e05d": ["Ravinder Bopara.jpg"]
+  },
+  "skip": {}
+}

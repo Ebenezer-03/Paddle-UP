@@ -1,0 +1,216 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-stencil: var(--ff-stencil), var(--ff-stencil-ext), "Impact", sans-serif;
+  --font-display: var(--ff-chakra), var(--ff-chakra-ext), "Trebuchet MS", sans-serif;
+  --font-sans: var(--ff-saira), var(--ff-saira-ext), system-ui, sans-serif;
+}
+
+@theme {
+  /* daylight */
+  --color-paper: #ffffff;
+  --color-mist: #f1f2f4;
+  --color-ghost: #dfe2e7;
+  --color-slate: #5b6472;
+  --color-ink: #12161d;
+  --color-sky: #54bcd6;
+  --color-sand: #d9a56b;
+  --color-signal: #ff6a13;
+  --color-ember: #b84300;
+
+  /* the hall */
+  --color-hall: #0c0a1d;
+  --color-panel: #15122c;
+  --color-raised: #1e1a3d;
+  --color-line: #302a5c;
+  --color-haze: #a49fc9;
+  --color-chalk: #f4f2ff;
+  --color-violet: #5b35e8;
+  --color-violet-hot: #7050ff;
+  --color-lilac: #b0a0ff;
+  --color-gold: #ffc247;
+  --color-go: #3ddc97;
+  --color-stop: #ff6f7d;
+
+  --ease-snap: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drop: cubic-bezier(0.5, 0, 0.9, 0.4);
+
+  --animate-rise: rise 420ms var(--ease-out-quint) both;
+  --animate-fade: fade 240ms ease-out both;
+  --animate-stamp: stamp 420ms var(--ease-drop) both;
+  --animate-pop: pop 260ms var(--ease-snap) both;
+  --animate-shake: shake 320ms ease-in-out both;
+  --animate-pulse-line: pulse-line 900ms ease-in-out infinite alternate;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+  }
+  @keyframes stamp {
+    0% { opacity: 0; transform: scale(2.4) rotate(-14deg); }
+    62% { opacity: 1; transform: scale(0.94) rotate(-7deg); }
+    100% { transform: scale(1) rotate(-7deg); }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.86); }
+    60% { transform: scale(1.06); }
+  }
+  @keyframes shake {
+    20%, 60% { transform: translateX(-5px); }
+    40%, 80% { transform: translateX(5px); }
+  }
+  @keyframes pulse-line {
+    from { opacity: 0.35; }
+  }
+}
+
+@keyframes slide-in {
+  from { transform: translateX(100%); }
+}
+@keyframes walk-in {
+  from { opacity: 0; transform: translateX(-28px); }
+}
+@keyframes talk {
+  0% { opacity: 0; transform: translate(-50%, 8px); }
+  8%, 86% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, -4px); }
+}
+
+/* ───────────────────────────────────────────────────────────── chamfers
+   Corners are cut, not rounded. Each corner is its own length so shapes can be
+   asymmetric: `cut-16`, or `cut-tl-20 cut-br-20`. The properties do not inherit,
+   so a cut card inside a cut panel keeps its own corners. */
+@property --cut-tl { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cut-tr { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cut-br { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cut-bl { syntax: "<length>"; inherits: false; initial-value: 0px; }
+/* A framed box inside a framed panel starts from the plain hairline again. */
+@property --edge { syntax: "*"; inherits: false; }
+@property --edge-w { syntax: "*"; inherits: false; }
+@property --fill { syntax: "*"; inherits: false; }
+
+@utility cut-* {
+  --cut-tl: calc(--value(integer) * 1px);
+  --cut-tr: calc(--value(integer) * 1px);
+  --cut-br: calc(--value(integer) * 1px);
+  --cut-bl: calc(--value(integer) * 1px);
+  clip-path: polygon(var(--cut-tl) 0, calc(100% - var(--cut-tr)) 0, 100% var(--cut-tr), 100% calc(100% - var(--cut-br)), calc(100% - var(--cut-br)) 100%, var(--cut-bl) 100%, 0 calc(100% - var(--cut-bl)), 0 var(--cut-tl));
+}
+@utility cut-tl-* {
+  --cut-tl: calc(--value(integer) * 1px);
+  clip-path: polygon(var(--cut-tl) 0, calc(100% - var(--cut-tr)) 0, 100% var(--cut-tr), 100% calc(100% - var(--cut-br)), calc(100% - var(--cut-br)) 100%, var(--cut-bl) 100%, 0 calc(100% - var(--cut-bl)), 0 var(--cut-tl));
+}
+@utility cut-tr-* {
+  --cut-tr: calc(--value(integer) * 1px);
+  clip-path: polygon(var(--cut-tl) 0, calc(100% - var(--cut-tr)) 0, 100% var(--cut-tr), 100% calc(100% - var(--cut-br)), calc(100% - var(--cut-br)) 100%, var(--cut-bl) 100%, 0 calc(100% - var(--cut-bl)), 0 var(--cut-tl));
+}
+@utility cut-br-* {
+  --cut-br: calc(--value(integer) * 1px);
+  clip-path: polygon(var(--cut-tl) 0, calc(100% - var(--cut-tr)) 0, 100% var(--cut-tr), 100% calc(100% - var(--cut-br)), calc(100% - var(--cut-br)) 100%, var(--cut-bl) 100%, 0 calc(100% - var(--cut-bl)), 0 var(--cut-tl));
+}
+@utility cut-bl-* {
+  --cut-bl: calc(--value(integer) * 1px);
+  clip-path: polygon(var(--cut-tl) 0, calc(100% - var(--cut-tr)) 0, 100% var(--cut-tr), 100% calc(100% - var(--cut-br)), calc(100% - var(--cut-br)) 100%, var(--cut-bl) 100%, 0 calc(100% - var(--cut-bl)), 0 var(--cut-tl));
+}
+
+/* A hairline that follows the cut. The element's background becomes the line and
+   ::before the fill. Set the colours with --edge and --fill, the width with --edge-w. */
+@utility edge {
+  isolation: isolate;
+  background: var(--edge, var(--color-line));
+  &::before {
+    content: "";
+    position: absolute;
+    --edge-w: inherit;
+    --fill: inherit;
+    inset: var(--edge-w, 1px);
+    z-index: -1;
+    background: var(--fill, var(--color-panel));
+    --cut-tl: inherit;
+    --cut-tr: inherit;
+    --cut-br: inherit;
+    --cut-bl: inherit;
+    clip-path: polygon(var(--cut-tl) 0, calc(100% - var(--cut-tr)) 0, 100% var(--cut-tr), 100% calc(100% - var(--cut-br)), calc(100% - var(--cut-br)) 100%, var(--cut-bl) 100%, 0 calc(100% - var(--cut-bl)), 0 var(--cut-tl));
+  }
+}
+
+/* The frame around a hero picture: a notch at top centre for the logo, a lip at the bottom. */
+@utility hero-frame {
+  --n: 118px;
+  --lip: 26px;
+  clip-path: polygon(
+    0 14px, 14px 0,
+    calc(50% - var(--n)) 0, calc(50% - var(--n) + 34px) 44px, calc(50% + var(--n) - 34px) 44px, calc(50% + var(--n)) 0,
+    calc(100% - 14px) 0, 100% 14px,
+    100% calc(100% - var(--lip) - 14px), calc(100% - 14px) calc(100% - var(--lip)),
+    calc(100% - 11%) calc(100% - var(--lip)), calc(100% - 11% - var(--lip)) 100%,
+    calc(11% + var(--lip)) 100%, 11% calc(100% - var(--lip)),
+    14px calc(100% - var(--lip)), 0 calc(100% - var(--lip) - 14px)
+  );
+  @media (width < 40rem) {
+    --n: 82px;
+    --lip: 18px;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────── typography */
+@utility font-narrow {
+  font-family: var(--font-sans);
+  font-stretch: 82%;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+@utility nums {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+@layer base {
+  /* What outlined controls fill themselves with. Panels set their own. */
+  :root { --surface: var(--color-paper); }
+  :where(.edge, [class*="cut-"]) { position: relative; }
+
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 700; line-height: 1.04; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button, [role="button"], summary, select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  table { border-collapse: collapse; }
+  ::selection { background: var(--color-violet); color: white; }
+
+  :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  /* clip-path would swallow an outer ring */
+  :where([class*="cut-"]):focus-visible { outline-offset: -5px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, ::before, ::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  }
+}
+
+@layer components {
+  /* Everything between the lobby and the trophy happens inside .hall. */
+  .hall {
+    color-scheme: dark;
+    --surface: var(--color-panel);
+    background-color: var(--color-hall);
+    color: var(--color-chalk);
+    scrollbar-color: var(--color-line) transparent;
+  }
+  .hall-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .7 0 0 0 0 .65 0 0 0 0 1 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+  }
+  .scroll-quiet { scrollbar-width: thin; }
+  .scroll-none { scrollbar-width: none; }
+  .scroll-none::-webkit-scrollbar { display: none; }
+}

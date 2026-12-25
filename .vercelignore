@@ -1,0 +1,15 @@
+.cache/
+.env*
+.agents/
+.claude/
+.codex/
+.next/
+node_modules/
+*.tsbuildinfo
+*.log
+docs/
+scripts/
+tests/
+app/dev/
+AGENTS.md
+CLAUDE.md
