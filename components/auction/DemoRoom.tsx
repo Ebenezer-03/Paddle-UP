@@ -23,7 +23,7 @@ function open(seed: number): GameState {
 const watch = (state: GameState, now: () => number): GameClient => ({
   mode: "solo",
   status: "live",
-  state: redact(state, null),
+  state: redact(state),
   me: null,
   team: null,
   isHost: false,

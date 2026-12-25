@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyConfig, defaultConfig, FORMATS } from "@/lib/auction/config";
-import { checkBid, climb, gaps, hammerCall, increment, jumpBids, leader, maxBid, nextBid, onLadder, reserveFor, roleCount } from "@/lib/auction/rules";
+import { checkAmount, checkBid, climb, gaps, hammerCall, increment, leader, maxBid, nextBid, onLadder, reserveFor, roleCount } from "@/lib/auction/rules";
 import { buildSets } from "@/lib/auction/sets";
 import { valuations } from "@/lib/auction/value";
 import { player } from "@/lib/players";
@@ -29,17 +29,10 @@ test("the ladder: 5 lakh to 1 Cr, 10 to 2 Cr, 20 to 3 Cr, 25 beyond", () => {
   for (const bad of [200, 180, 210, 250, 310, 325.5, NaN, Infinity]) assert.ok(!onLadder(200, bad), `${bad}`);
 });
 
-test("the next bid is the base price, then one rung up; jump calls are bigger and legal", () => {
+test("the next bid is the base price, then one rung up", () => {
   assert.equal(nextBid(lotAt(125)), 125);
   assert.equal(leader(lotAt(125)), null);
   assert.equal(nextBid(lotAt(200, 200, 220)), 240);
-  for (const base of [30, 40, 50, 75, 100, 125, 150, 200]) {
-    for (let price = base; price < 3000; price = climb(price, 1)) {
-      const lot = lotAt(base, price);
-      const [a, b] = jumpBids(lot);
-      assert.ok(nextBid(lot) < a && a < b && onLadder(price, a) && onLadder(price, b), `jumps from ${price}: ${a}, ${b}`);
-    }
-  }
 });
 
 test("money stays back for the unfilled minimum squad", () => {
@@ -47,8 +40,8 @@ test("money stays back for the unfilled minimum squad", () => {
   const { config } = state;
   assert.equal(reserveFor(floor(state).books.CSK, config), 14 * 30);
   assert.equal(maxBid(state, "CSK"), 8575, "90 Cr less 4.20 Cr, down to the nearest rung");
-  assert.ok(checkBid(state, "CSK", 8575).ok);
-  const over = checkBid(state, "CSK", 8600);
+  assert.ok(checkAmount(state, "CSK", 8575).ok);
+  const over = checkAmount(state, "CSK", 8600);
   assert.ok(!over.ok && over.error === "over-purse");
 
   const poor = withSquad(state, "CSK", findMany((p) => p.role === "BOWL" && !p.overseas, 3), 200 + 11 * 30 - 1);

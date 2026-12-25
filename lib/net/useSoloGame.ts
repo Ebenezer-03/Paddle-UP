@@ -263,7 +263,7 @@ class SoloTable {
 
   private draw(status: GameClient["status"]): SoloGame {
     const team = this.team();
-    const state = this.state && redact(this.state, team);
+    const state = this.state && redact(this.state);
     return {
       mode: "solo",
       status,

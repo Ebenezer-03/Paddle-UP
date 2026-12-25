@@ -364,6 +364,7 @@ export interface Bid {
   team: TeamId;
   amount: number;
   at: number;
+  /** jump: AI tables skip steps when no person is left in the bidding. People never can. */
   kind: "open" | "raise" | "jump";
 }
 
@@ -424,10 +425,8 @@ export interface AuctionState {
   results: LotResult[];
   /** Highest number of lots that may still come up, for the progress bar. */
   remaining: number;
-  /** Server-side secrets: AI plans, RNG state, proxy limits. Stripped by redact(). */
+  /** Server-side secrets: AI plans and RNG state. Stripped by redact(). */
   hidden: AuctionHidden | null;
-  /** The viewer's own standing instruction for this lot, put back in by redact(). */
-  myProxy: number | null;
 }
 
 /** Owned by lib/auction. Nothing outside lib/auction may read it. */
@@ -447,7 +446,6 @@ export type GameAction =
   // auction
   | { type: "bid"; lot: number; amount: number }
   | { type: "pass"; lot: number }
-  | { type: "proxy"; lot: number; max: number | null }
   | { type: "rtm-offer"; lot: number; use: boolean }
   | { type: "rtm-raise"; lot: number; amount: number | null }
   | { type: "rtm-match"; lot: number; match: boolean }
@@ -626,7 +624,7 @@ export interface SeasonResult {
 export interface SoloControls {
   speed: 1 | 2 | 4;
   setSpeed(speed: 1 | 2 | 4): void;
-  /** Settle the current lot at once. My table drops out unless it is on autopilot or has a proxy limit. */
+  /** Settle the current lot at once. My table drops out unless it is on autopilot. */
   skipLot(): void;
   /** Settle everything up to the next set. */
   skipSet(): void;

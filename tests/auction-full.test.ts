@@ -47,7 +47,7 @@ function check(before: GameState, after: GameState): void {
   }
 }
 
-/** A person who clicks around: passes, bids, jumps, leaves limits, answers cards. */
+/** A person who clicks around: passes, bids, answers cards. */
 function meddle(state: GameState, team: TeamId, rng: () => number, now: number): GameState {
   const { lot, phase, rtm } = floor(state);
   const who = team.toLowerCase();
@@ -56,8 +56,7 @@ function meddle(state: GameState, team: TeamId, rng: () => number, now: number):
   if (phase === "bidding" && !lot.out.includes(team) && leader(lot)?.team !== team) {
     const price = nextBid(lot);
     if (roll < 0.3) return act(state, who, { type: "pass", lot: lot.n }, now).state;
-    if (roll < 0.36 && maxBid(state, team) >= price) return act(state, who, { type: "bid", lot: lot.n, amount: price }, now).state;
-    if (roll < 0.38) return act(state, who, { type: "proxy", lot: lot.n, max: climb(price, 5) }, now).state;
+    if (roll < 0.38 && maxBid(state, team) >= price) return act(state, who, { type: "bid", lot: lot.n, amount: price }, now).state;
   }
   if (phase === "rtm-offer" && rtm?.team === team && roll < 0.5) return act(state, who, { type: "rtm-offer", lot: lot.n, use: roll < 0.4 }, now).state;
   if (phase === "rtm-raise" && rtm?.bidder === team) {

@@ -1,21 +1,14 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { NextRequest } from "next/server";
-import { POST as act } from "@/app/api/rooms/[code]/act/route";
-import { POST as join } from "@/app/api/rooms/[code]/join/route";
-import { POST as leave } from "@/app/api/rooms/[code]/leave/route";
-import { GET as preview } from "@/app/api/rooms/[code]/route";
-import { GET as snapshot } from "@/app/api/rooms/[code]/state/route";
-import { GET as stream } from "@/app/api/rooms/[code]/stream/route";
-import { POST as create } from "@/app/api/rooms/route";
+import { GET, POST } from "@/app/api/rooms/[[...path]]/route";
 import { readEvents, type StreamEvents } from "@/lib/net/wire";
-import { hub } from "@/lib/server/hub";
+import { hub } from "@/lib/server/process";
 
 process.env.ROOMS_STORE = "memory";
 after(() => hub().retire());
 
 const SITE = "https://paddle.test";
-type Handler = (request: NextRequest, context: { params: Promise<{ code: string }> }) => Promise<Response>;
+const [create, preview, join, act, leave, snapshot] = ["", "", "/join", "/act", "/leave", "/state"];
 interface Call {
   code?: string;
   body?: unknown;
@@ -25,17 +18,17 @@ interface Call {
   query?: string;
 }
 
-function request({ code = "", body, key, from = "1.1.1.1", headers, query = "" }: Call): NextRequest {
-  return new NextRequest(`${SITE}/api/rooms/${code}${query}`, {
+function request(path: string, { code = "", body, key, from = "1.1.1.1", headers, query = "" }: Call): Request {
+  return new Request(`${SITE}/api/rooms${code && `/${code}`}${path}${query}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { host: "paddle.test", "x-forwarded-for": from, ...(body !== undefined && { origin: SITE, "content-type": "application/json" }), ...(key && { cookie: `paddle=${key}` }), ...headers },
     body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
 }
-const send = (handler: Handler, call: Call) => handler(request(call), { params: Promise.resolve({ code: call.code ?? "" }) });
+const send = (path: string, call: Call) => (call.body === undefined ? GET : POST)(request(path, call));
 
 async function open(from: string) {
-  const response = await create(request({ body: { name: "Asha", config: { format: "classic", purse: 1, junk: true } }, from }));
+  const response = await send(create, { body: { name: "Asha", config: { format: "classic", purse: 1, junk: true } }, from });
   assert.equal(response.status, 201);
   const cookie = response.headers.get("set-cookie") ?? "";
   const { code } = (await response.json()) as { code: string };
@@ -74,7 +67,7 @@ test("the stream delivers the state and then changes, and survives a reconnect",
   const { code, key } = await open("2.0.0.2");
   const listen = async () => {
     const abort = new AbortController();
-    const response = await stream(new NextRequest(`${SITE}/api/rooms/${code}/stream`, { headers: { cookie: `paddle=${key}` }, signal: abort.signal }), { params: Promise.resolve({ code }) });
+    const response = await GET(new Request(`${SITE}/api/rooms/${code}/stream`, { headers: { cookie: `paddle=${key}` }, signal: abort.signal }));
     assert.match(response.headers.get("content-type")!, /event-stream/);
     assert.match(response.headers.get("cache-control")!, /no-transform/);
     return { abort, events: readEvents(response.body!) };
@@ -123,15 +116,22 @@ test("too much of anything is slowed down, for that person only", async () => {
   const { code, key } = await open("2.0.0.4");
   const say = async (who: string) => (await send(act, { code, key: who, body: { action: { type: "ready", ready: true } } })).status;
   const answers = [];
-  for (let i = 0; i < 25; i++) answers.push(await say(key));
+  for (let i = 0; i < 80; i++) answers.push(await say(key));
+  assert.ok(answers.slice(0, 40).every((status) => status === 200), "a frantic bidder is not a flood");
   assert.ok(answers.includes(429));
   const ben = /paddle=([\w-]+)/.exec((await send(join, { code, body: { name: "Ben" } })).headers.get("set-cookie")!)![1];
   assert.equal(await say(ben), 200);
+
+  // Ten friends behind one router, all bidding like mad.
+  const { code: house, key: host } = await open("5.5.5.5");
+  const friends = [host];
+  for (let i = 1; i < 10; i++) friends.push(/paddle=([\w-]+)/.exec((await send(join, { code: house, from: "5.5.5.5", body: { name: `F${i}` } })).headers.get("set-cookie")!)![1]);
+  for (let i = 0; i < 30; i++) for (const friend of friends) assert.equal((await send(act, { code: house, from: "5.5.5.5", key: friend, body: { action: { type: "stand" } } })).status, 200);
 
   const guesses = [];
   for (let i = 0; i < 40; i++) guesses.push((await send(preview, { code: "ZZZZZ", from: "6.6.6.6" })).status);
   assert.deepEqual([guesses[0], guesses.at(-1)], [404, 429]);
   const opened = [];
-  for (let i = 0; i < 10; i++) opened.push((await create(request({ body: { name: "A" }, from: "7.7.7.7" }))).status);
+  for (let i = 0; i < 10; i++) opened.push((await send(create, { body: { name: "A" }, from: "7.7.7.7" })).status);
   assert.deepEqual([opened[0], opened.at(-1)], [201, 429]);
 });

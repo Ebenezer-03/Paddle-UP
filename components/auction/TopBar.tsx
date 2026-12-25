@@ -105,12 +105,12 @@ export function TopBar({ client, onTeams, onTalk, unread }: { client: GameClient
                   Let the AI finish my auction
                 </Button>
               </div>
-              <p className="mt-2 text-sm text-haze">Skipping puts your paddle down unless autopilot is on or you left a limit.</p>
+              <p className="mt-2 text-sm text-haze">Skipping puts your paddle down unless autopilot is on.</p>
             </div>
           )}
           <div className="border-t border-line pt-6 text-sm text-haze">
             <p>
-              Keys: <b className="text-chalk">Space</b> raise, <b className="text-chalk">J</b> jump, <b className="text-chalk">P</b> paddle down, <b className="text-chalk">T</b> tables, <b className="text-chalk">M</b> mute.
+              Keys: <b className="text-chalk">Space</b> raise, <b className="text-chalk">P</b> paddle down, <b className="text-chalk">T</b> tables, <b className="text-chalk">M</b> mute.
             </p>
             <p className="mt-3">
               <Link href="/how-to-play" target="_blank" className="font-medium text-lilac underline underline-offset-4">

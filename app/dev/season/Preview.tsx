@@ -62,7 +62,7 @@ async function open(): Promise<{ subscribe: (l: () => void) => () => void; view:
     return {
       mode,
       status: "live",
-      state: redact(state, shown),
+      state: redact(state),
       me,
       team: shown,
       isHost: state.hostId === id,

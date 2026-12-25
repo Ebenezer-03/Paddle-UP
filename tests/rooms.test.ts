@@ -9,6 +9,7 @@ import { makeCode } from "@/lib/server/codes";
 import { Hub } from "@/lib/server/hub";
 import { Buckets } from "@/lib/server/limits";
 import { MemoryStore, type RoomRecord } from "@/lib/server/store";
+import { Vault, type Storage } from "@/cloudflare/vault";
 import type { GameState } from "@/lib/types";
 import { FakeTab, fastClock, gather, ManualClock, QUICK } from "./rooms-kit";
 
@@ -65,18 +66,18 @@ test("two people in one room see the same auction, and nobody sees a secret", as
   await toBidding(clock, tabs[0]);
   const { lot } = tabs[0].auction;
   assert.ok(lot);
-  await room.act(people[1].member, { type: "proxy", lot: lot.n, max: lot.base });
+  await room.act(people[1].member, { type: "bid", lot: lot.n, amount: lot.base });
   await clock.pass(300);
 
   const stored = (await store.load(code)) as RoomRecord;
-  assert.deepEqual(tabs[0].state, json(redact(stored.state, "CSK")));
-  assert.deepEqual(tabs[1].state, json(redact(stored.state, "MI")));
-  assert.deepEqual(gallery.state, json(redact(stored.state, null)));
+  assert.deepEqual(tabs[0].state, json(redact(stored.state)));
+  assert.deepEqual(tabs[1].state, json(redact(stored.state)));
+  assert.deepEqual(gallery.state, json(redact(stored.state)));
 
   const hashes = Object.values(stored.keys).map((k) => k.hash);
   for (const tab of [...tabs, gallery]) {
     const wire = tab.raw.join("");
-    for (const secret of [...hashes, ...people.map((p) => p.key), '"rng"', '"proxies"', '"limits"', `"seed":${stored.state.seed}`]) assert.ok(!wire.includes(secret), secret);
+    for (const secret of [...hashes, ...people.map((p) => p.key), '"rng"', '"limits"', `"seed":${stored.state.seed}`]) assert.ok(!wire.includes(secret), secret);
     assert.ok(tab.raw.filter((t) => t.startsWith("event: state")).length === 1, "everything after the first event is a patch");
   }
 });
@@ -107,6 +108,47 @@ test("the same race on two servers has one winner too", async (t) => {
   assert.equal(answers.filter((a) => a.result.ok).length, 1);
   const stored = (await store.load(code)) as RoomRecord;
   assert.equal(stored.state.auction?.lot?.bids.length, 1);
+});
+
+/** A Durable Object's disk: values are copied in and out, never shared. */
+function disk() {
+  const rows = new Map<string, unknown>();
+  let alarm: number | null = null;
+  const storage: Storage = {
+    kv: { get: <T>(key: string) => structuredClone(rows.get(key)) as T | undefined, put: (key, value) => void rows.set(key, structuredClone(value)) },
+    setAlarm: async (at) => void (alarm = at),
+    deleteAlarm: async () => void (alarm = null),
+    deleteAll: async () => rows.clear(),
+  };
+  return { storage, rows, alarm: () => alarm };
+}
+
+test("a room in a Durable Object: restarts in the middle of a lot, and is tidied away after a day", async () => {
+  const clock = new ManualClock();
+  const { storage, rows, alarm } = disk();
+  const first = new Hub(new Vault(storage), clock);
+  const { room, code, people, tabs } = await gather(first, ["Asha", "Ben"], { ...QUICK, aiFill: false });
+  await room.act(people[0].member, { type: "start" });
+  await toBidding(clock, tabs[0]);
+  const lot = tabs[0].auction.lot!;
+  assert.ok((await room.act(people[1].member, { type: "bid", lot: lot.n, amount: lot.base })).result.ok);
+  const before = tabs[0].state!;
+  first.retire();
+
+  const vault = new Vault(storage);
+  const second = new Hub(vault, clock);
+  await assert.rejects(second.create("Cara", QUICK, code), { status: 409 }, "the code is taken");
+  const again = await second.room(code);
+  const tab = await new FakeTab().open(again, people[0].member);
+  assert.deepEqual([tab.auction.lot, tab.auction.sets, tab.auction.books], [before.auction!.lot, before.auction!.sets, before.auction!.books]);
+  assert.ok((await again.act(people[0].member, { type: "bid", lot: lot.n, amount: nextBid(tab.auction.lot!) })).result.ok);
+  second.retire();
+
+  await vault.expire(clock.now());
+  assert.ok(rows.size && alarm()! > clock.now(), "still in use, so look again tomorrow");
+  await clock.pass(25 * 60 * 60_000);
+  await vault.expire(clock.now());
+  assert.deepEqual([rows.size, alarm()], [0, null]);
 });
 
 test("two servers over one store play a room to one consistent end", async (t) => {

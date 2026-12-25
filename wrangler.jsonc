@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The first part of the address: https://paddle-up.<your-subdomain>.workers.dev
+  "name": "paddle-up",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "paddle-up" }],
+  // One object per room code. SQLite storage is the kind the free plan includes.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "AuctionRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AuctionRoom"] }],
+  "observability": { "enabled": true }
+}

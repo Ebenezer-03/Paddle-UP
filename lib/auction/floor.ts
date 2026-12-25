@@ -62,7 +62,7 @@ export function openFloor(state: GameState, seats: Seat[], t: number): GameState
   const { config, seed } = state;
   const books: Record<string, TeamBook> = {};
   for (const { team } of seats) books[team] = { team, purse: config.purse, squad: [], rtm: config.rtmCards };
-  const hidden: Hidden = { rng: hash(seed, "floor"), limits: {}, proxies: {}, plan: null };
+  const hidden: Hidden = { rng: hash(seed, "floor"), limits: {}, plan: null };
   const opened: GameState = {
     ...state,
     stage: "auction",
@@ -80,7 +80,6 @@ export function openFloor(state: GameState, seats: Seat[], t: number): GameState
       results: [],
       remaining: 0,
       hidden,
-      myProxy: null,
     },
   };
   return withFloor(opened, { remaining: lotsLeft(opened) });
@@ -163,7 +162,7 @@ function openLot(state: GameState, t: number): GameState {
   return withFloor(shown, {
     phaseEndsAt: t + Math.round(reveal),
     remaining: lotsLeft(shown),
-    hidden: { ...hidden, limits, proxies: {}, plan: null },
+    hidden: { ...hidden, limits, plan: null },
   });
 }
 
@@ -234,33 +233,21 @@ export function raise(state: GameState, team: TeamId, amount: number, t: number)
   const { lot, hidden } = floorOf(state);
   if (!lot) return state;
   const kind = amount > nextBid(lot) ? "jump" : lot.bids.length ? "raise" : "open";
-  // Calling past your own standing limit replaces it.
-  const proxies = (hidden.proxies[team] ?? amount) < amount ? without(hidden.proxies, team) : hidden.proxies;
   const called = withFloor(state, {
     lot: { ...lot, bids: [...lot.bids, { team, amount, at: t, kind }], out: lot.out.filter((id) => id !== team) },
     phaseStartedAt: t,
-    hidden: { ...hidden, proxies, plan: null },
+    hidden: { ...hidden, plan: null },
   });
   return replan(called, t, "bid");
 }
 
 /** "Not for us": the paddle goes down for this lot. */
 export function putDown(state: GameState, team: TeamId, t: number): GameState {
-  const { lot, hidden, phase, phaseEndsAt } = floorOf(state);
+  const { lot, phase, phaseEndsAt } = floorOf(state);
   if (!lot || lot.out.includes(team)) return state;
-  const down = withFloor(state, { lot: { ...lot, out: [...lot.out, team] }, hidden: { ...hidden, proxies: without(hidden.proxies, team) } });
+  const down = withFloor(state, { lot: { ...lot, out: [...lot.out, team] } });
   if (phase === "bidding") return replan(down, t, "other");
   return peopleIn(down) ? down : withFloor(down, { phaseEndsAt: Math.min(phaseEndsAt, t + 500) });
-}
-
-/** A limit left with the auctioneer, or taken back with null. */
-export function leaveLimit(state: GameState, team: TeamId, max: number | null, t: number): GameState {
-  const { lot, hidden, phase } = floorOf(state);
-  if (!lot || (hidden.proxies[team] ?? null) === max) return state;
-  const proxies = max === null ? without(hidden.proxies, team) : { ...hidden.proxies, [team]: max };
-  const out = max === null ? lot.out : lot.out.filter((id) => id !== team);
-  const left = withFloor(state, { lot: { ...lot, out }, hidden: { ...hidden, proxies } });
-  return phase === "bidding" ? replan(left, t, "other") : left;
 }
 
 /** Brings the current lot in line after a table changed hands or changed its mind about buying. */
@@ -274,7 +261,7 @@ export function reseat(state: GameState, team: TeamId, t: number): GameState {
     if (isBot(seat) && !seat.done) Object.assign(limits, limitsFor(state, [seat]));
     const others = lot.out.filter((id) => id !== team);
     const out = seat.done && leader(lot)?.team !== team ? [...others, team] : others;
-    const changed = withFloor(state, { lot: { ...lot, out }, hidden: { ...hidden, limits, proxies: without(hidden.proxies, team) } });
+    const changed = withFloor(state, { lot: { ...lot, out }, hidden: { ...hidden, limits } });
     return phase === "bidding" ? replan(changed, t, "other") : changed;
   }
   if (!rtm || (phase === "rtm-raise" ? rtm.bidder : rtm.team) !== team) return state;
@@ -390,7 +377,7 @@ function settle(state: GameState, phase: "sold" | "unsold", t: number): GameStat
     phaseEndsAt: t + showFor(state, PACE[phase]),
     rtm: null,
     remaining: lotsLeft(state),
-    hidden: { ...hidden, limits: {}, proxies: {}, plan: null },
+    hidden: { ...hidden, limits: {}, plan: null },
   });
 }
 
@@ -405,7 +392,7 @@ function close(state: GameState, t: number): GameState {
     lot: null,
     rtm: null,
     remaining: 0,
-    hidden: { ...hidden, limits: {}, proxies: {}, plan: null },
+    hidden: { ...hidden, limits: {}, plan: null },
   });
 }
 

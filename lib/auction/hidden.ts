@@ -12,8 +12,6 @@ export type Plan =
 export interface Hidden extends AuctionHidden {
   /** What each AI table would pay for the player on the block, in lakh. Missing or 0 = not interested. */
   limits: Partial<Record<TeamId, number>>;
-  /** Limits people left with the auctioneer. They only last for one lot. */
-  proxies: Partial<Record<TeamId, number>>;
   plan: Plan | null;
 }
 

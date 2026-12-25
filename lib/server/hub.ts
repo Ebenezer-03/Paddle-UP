@@ -2,12 +2,12 @@ import { act, createGame, join, leave, nextEventAt, redact } from "@/lib/auction
 import type { RoomPreview } from "@/lib/net/api";
 import { cleanName, cleanTalk } from "@/lib/net/text";
 import { diff, encodeEvent, type ByeReason } from "@/lib/net/wire";
-import type { ActionResult, GameAction, GameConfig, GameState, TeamId } from "@/lib/types";
+import type { ActionResult, GameAction, GameConfig, GameState } from "@/lib/types";
 import { hashKey, makeCode, makeKey, makeMemberId } from "./codes";
-import { full, missing, RoomError, unavailable } from "./errors";
+import { full, missing, RoomError, taken, unavailable } from "./errors";
 import { Limits } from "./limits";
 import { settle } from "./presence";
-import { MemoryStore, mergeMarks, PostgresStore, type Marks, type RoomRecord, type RoomStore } from "./store";
+import { mergeMarks, type Marks, type RoomRecord, type RoomStore } from "./store";
 
 /** Ten tables and ten people in the gallery. */
 const MOST_MEMBERS = 20;
@@ -100,7 +100,8 @@ export class LiveRoom {
   private leading = true;
   private cancelTick: (() => void) | null = null;
 
-  private views = new Map<TeamId | null, GameState>();
+  /** What everybody sees: the state without its secrets. */
+  private view: GameState | null = null;
   private patches: { from: GameState; to: GameState; text: string }[] = [];
 
   constructor(
@@ -156,7 +157,7 @@ export class LiveRoom {
       return;
     }
     this.record = { ...next, marks };
-    this.views = new Map();
+    this.view = null;
     this.patches = [];
     for (const seat of [...this.seats]) this.deliver(seat);
     this.arm();
@@ -379,12 +380,8 @@ export class LiveRoom {
     seat.line.write(text);
   }
 
-  private view(member: string | null): GameState {
-    const { state } = this.known();
-    const team = state.members.find((m) => m.id === member)?.team ?? null;
-    let view = this.views.get(team);
-    if (!view) this.views.set(team, (view = redact(state, team)));
-    return view;
+  private shown(): GameState {
+    return (this.view ??= redact(this.known().state));
   }
 
   private deliver(seat: Seat): void {
@@ -393,7 +390,7 @@ export class LiveRoom {
     if (seat.member && (!state.members.some((m) => m.id === seat.member) || keys[seat.member]?.away === "left")) return this.end(seat, "left");
     // Somebody on a slow line gets one bigger patch when they are ready for it.
     if (!seat.line.ready()) return;
-    const view = this.view(seat.member);
+    const view = this.shown();
     const now = this.clock.now();
     const { sent } = seat;
     seat.sent = view;
@@ -432,7 +429,7 @@ export class LiveRoom {
       this.heard(member, hidden);
       await this.change((room) => ({ room, value: null }));
     }
-    const view = this.view(member);
+    const view = this.shown();
     return { me: member, rev: view.rev, state: view.rev === rev ? undefined : view };
   }
 
@@ -513,7 +510,8 @@ export class Hub {
     readonly clock: Clock = wallClock,
   ) {}
 
-  async create(name: string, config: Partial<GameConfig>): Promise<{ code: string; member: string; key: string }> {
+  /** `only`: the one code this hub may use, when something outside has already picked it. */
+  async create(name: string, config: Partial<GameConfig>, only?: string): Promise<{ code: string; member: string; key: string }> {
     const now = this.clock.now();
     if (now - this.sweptAt > SWEEP) {
       this.sweptAt = now;
@@ -524,11 +522,12 @@ export class Hub {
     const host = { id, name: cleanName(name) };
     if (!host.name) throw new RoomError(400, "bad-request", "Enter a name, so the others know who is bidding.");
     for (let tries = 0; tries < 5; tries++) {
-      const code = makeCode();
+      const code = only ?? makeCode();
       // createGame puts whatever it is given into range and ignores what it does not know.
       const state = createGame({ code, seed: crypto.getRandomValues(new Uint32Array(1))[0], now, host, config: config as GameConfig });
       const room: RoomRecord = { code, state, keys: { [id]: { hash: hashKey(key) } }, marks: { [id]: now }, savedAt: now };
       if (await this.reach(this.store.create(room))) return { code, member: id, key };
+      if (only) throw taken();
     }
     throw unavailable();
   }
@@ -624,26 +623,3 @@ export class Hub {
     this.rooms.clear();
   }
 }
-
-// ──────────────────────────────────────────────────────────── one per process
-
-/** Next may load this module more than once in a process, so the real one lives on globalThis. */
-const home = globalThis as typeof globalThis & { [key: symbol]: unknown };
-const HUB = Symbol.for("paddle-up.hub");
-const MEMORY = Symbol.for("paddle-up.memory-store");
-const POSTGRES = Symbol.for("paddle-up.postgres-store");
-
-if (process.env.NODE_ENV === "development") {
-  // This file or the engine was edited: do not leave open rooms running on the old code.
-  (home[HUB] as Hub | undefined)?.retire();
-  delete home[HUB];
-}
-
-function chooseStore(): RoomStore {
-  const url = process.env.DATABASE_URL;
-  if (url && process.env.ROOMS_STORE !== "memory") return (home[POSTGRES] ??= new PostgresStore(url)) as RoomStore;
-  if (process.env.VERCEL) console.warn("[rooms] DATABASE_URL is not set. Rooms only live in this instance's memory and friends may not find each other.");
-  return (home[MEMORY] ??= new MemoryStore()) as RoomStore;
-}
-
-export const hub = (): Hub => (home[HUB] ??= new Hub(chooseStore())) as Hub;

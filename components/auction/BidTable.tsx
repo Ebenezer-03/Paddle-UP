@@ -39,7 +39,7 @@ export function BidTable({ client, lot }: { client: GameClient; lot: Lot }) {
               <td className={cx("py-2 pl-3", i === 0 ? "text-gold" : "text-chalk")}>{money(b.amount)}</td>
               <td className="py-2 text-haze">
                 {b.step === null ? "opened" : `+${money(b.step)}`}
-                {b.kind === "jump" && <Icon name="bolt" size={13} title="Jump bid" className="ml-1 inline-block text-gold" />}
+                {b.kind === "jump" && <Icon name="bolt" size={13} title="Skipped a few steps" className="ml-1 inline-block text-gold" />}
               </td>
               <td className="py-2">
                 <span className="flex items-center gap-2">

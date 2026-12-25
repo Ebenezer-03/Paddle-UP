@@ -30,12 +30,12 @@ hammer 5-20 s, 2-10 tables, AI on/off and its level, player pool (current form /
 
 - First paddle takes the base price. After that the price climbs the ladder: ₹5 L steps up to ₹1 Cr, ₹10 L up to
   ₹2 Cr, ₹20 L up to ₹3 Cr, ₹25 L beyond.
-- A table may call a bigger number (a jump bid) as long as it is on the ladder.
+- One button, one step: a person can only call the next price. AI tables may skip a step or two when no person is left in the bidding.
+- Paddles for the same price are taken in the order they reach the server. The first one has it; the others are told who was first and spend nothing.
 - Nobody can bid against themselves.
 - Every bid resets the hammer. The call goes "once" with 40% of the hammer left and "twice" with 20% left.
 - Putting the paddle down is not final: a table can come back in until the hammer falls.
 - When every other table is out, the call speeds up instead of running the full clock.
-- A table can leave a limit with the auctioneer; its paddle then goes up by itself, one step at a time, until the limit.
 - "Done buying" drops a table out of every following lot until it says otherwise.
 
 ## What a table can afford
