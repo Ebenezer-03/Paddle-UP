@@ -9,12 +9,11 @@ import { Crest } from "@/components/ui/Crest";
 import { Segmented } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
-import { Rating } from "@/components/ui/Rating";
 import { Tabs } from "@/components/ui/Tabs";
 import { toast } from "@/components/ui/Toaster";
 import { cx } from "@/components/ui/cx";
 import { money } from "@/lib/format";
-import { player, ratings } from "@/lib/players";
+import { player } from "@/lib/players";
 import { canBowl } from "@/lib/sim/rules";
 import { TEAMS } from "@/lib/teams";
 import type { GameClient, GameState, Lineup, Signing, TeamId } from "@/lib/types";
@@ -86,8 +85,7 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
   const price = useMemo(() => new Map(squad.map((s) => [s.player, s.price])), [squad]);
   const problems = useMemo(() => sim.checkLineup(lineup, ids), [sim, lineup, ids]);
   const twelve = useMemo(() => (lineup.impact ? [...lineup.xi, lineup.impact] : lineup.xi), [lineup.xi, lineup.impact]);
-  const power = useMemo(() => sim.strength(twelve, era), [sim, twelve, era]);
-  const bench = ids.filter((id) => !twelve.includes(id)).sort((a, b) => (blind ? 0 : ratings(player(b), era).ovr - ratings(player(a), era).ovr) || (price.get(b) ?? 0) - (price.get(a) ?? 0));
+  const bench = ids.filter((id) => !twelve.includes(id)).sort((a, b) => (price.get(b) ?? 0) - (price.get(a) ?? 0));
   const by = (cause: Cause) => problems.filter((p) => causeOf(p) === cause);
   const overseas = lineup.xi.filter((id) => player(id).overseas).length;
   const name = (id: string) => (id === EMPTY ? "the empty impact place" : player(id).name);
@@ -175,7 +173,6 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
       key={id}
       id={id}
       spot={spot}
-      era={era}
       blind={blind}
       note={blind || spot === null ? undefined : rowText(sim, id, spot)}
       price={price.get(id) ?? 0}
@@ -202,7 +199,7 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
       <main className="flex-1 px-3 pb-44 pt-1 sm:px-4 lg:pb-4">
         <Frame className="mx-auto max-w-[88rem] p-3 sm:p-6">
           <div ref={board} onClick={onClick} onKeyDown={onKeyDown} onPointerDown={onPointerDown} className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 lg:grid-cols-[13.5rem_minmax(0,1.15fr)_minmax(0,1fr)]">
-            <Portrait id={shown} team={team} lineup={lineup} blind={blind} era={era} price={price.get(shown) ?? 0} onCaptain={() => setLineup({ ...lineup, captain: shown })} onKeeper={() => setLineup({ ...lineup, keeper: shown })}>
+            <Portrait id={shown} team={team} lineup={lineup} blind={blind} price={price.get(shown) ?? 0} onCaptain={() => setLineup({ ...lineup, captain: shown })} onKeeper={() => setLineup({ ...lineup, keeper: shown })}>
               {!blind && <RecordPanel sim={sim} id={shown} team={team} />}
             </Portrait>
 
@@ -286,7 +283,7 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
               </div>
             ) : null}
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-              <Power value={power} hidden={blind} />
+              <Balance ids={twelve} />
               <div className="order-last min-w-0 basis-full lg:order-none lg:flex-1 lg:basis-0" role="status">
                 {problems.length ? (
                   <p className="flex items-start gap-2 text-sm text-stop">
@@ -326,7 +323,7 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
   );
 }
 
-function Portrait({ id, team, lineup, era, blind, price, onCaptain, onKeeper, children }: { id: string; team: TeamId; lineup: Lineup; era: GameState["config"]["era"]; blind: boolean; price: number; onCaptain: () => void; onKeeper: () => void; children: ReactNode }) {
+function Portrait({ id, team, lineup, blind, price, onCaptain, onKeeper, children }: { id: string; team: TeamId; lineup: Lineup; blind: boolean; price: number; onCaptain: () => void; onKeeper: () => void; children: ReactNode }) {
   const p = player(id);
   const inXi = lineup.xi.includes(id);
   return (
@@ -336,20 +333,21 @@ function Portrait({ id, team, lineup, era, blind, price, onCaptain, onKeeper, ch
         <div key={id} className="aspect-4/5 animate-fade overflow-hidden bg-raised cut-tl-24 cut-br-24">
           <PlayerPhoto player={p} alt={`Portrait of ${p.name}`} eager />
         </div>
-        <Rating value={blind ? null : ratings(p, era).ovr} size="lg" className="absolute -right-2 bottom-5" />
         <Crest team={team} size={56} title={false} className="absolute bottom-3 left-3" />
       </div>
       <h2 className="mt-4 text-2xl">{p.name}</h2>
       <p className="mt-1 text-sm leading-snug text-haze">{describe(p)}, {p.country}</p>
       <p className="mt-1 font-display font-semibold text-gold">{money(price)}</p>
-      <dl className="font-narrow mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3">
-        {headline(p).map((h) => (
-          <div key={h.label}>
-            <dt className="text-[0.8125rem] leading-tight text-haze">{h.label}</dt>
-            <dd className="text-lg font-semibold leading-tight">{h.value}</dd>
-          </div>
-        ))}
-      </dl>
+      {!blind && (
+        <dl className="font-narrow mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line pt-3">
+          {headline(p).map((h) => (
+            <div key={h.label}>
+              <dt className="text-[0.8125rem] leading-tight text-haze">{h.label}</dt>
+              <dd className="text-lg font-semibold leading-tight">{h.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {children && <div className="mt-3 border-t border-line pt-3">{children}</div>}
       {inXi && (
         <div className="mt-4 grid gap-2">
@@ -389,14 +387,21 @@ function Choice({ label, value, options, onChange, problems, note }: { label: st
   );
 }
 
-function Power({ value, hidden }: { value: { bat: number; bowl: number; overall: number }; hidden: boolean }) {
-  if (hidden) return <p className="text-sm text-haze">Ratings stay hidden until the season is over.</p>;
+/** What the twelve is made of. Whether that is any good is for the manager to say. */
+function Balance({ ids }: { ids: string[] }) {
+  const side = ids.filter((id) => id !== EMPTY).map(player);
+  const cells: [string, number][] = [
+    ["Pace", side.filter((p) => p.bowlKind === "pace" && (p.role === "BOWL" || p.role === "AR")).length],
+    ["Spin", side.filter((p) => p.bowlKind === "spin" && (p.role === "BOWL" || p.role === "AR")).length],
+    ["All-rounders", side.filter((p) => p.role === "AR").length],
+    ["Left-handers", side.filter((p) => p.bat === "L" && p.role !== "BOWL").length],
+  ];
   return (
-    <dl aria-label="Strength of these twelve" className="flex items-end gap-5">
-      {([["Side", value.overall], ["Batting", value.bat], ["Bowling", value.bowl]] as const).map(([k, v], i) => (
+    <dl aria-label="Make-up of these twelve" className="flex items-end gap-5">
+      {cells.map(([k, v]) => (
         <div key={k}>
           <dt className="text-[0.8125rem] leading-none text-haze">{k}</dt>
-          <dd className={cx("mt-1 font-display font-bold leading-none", i ? "text-xl" : "text-3xl")}>{v}</dd>
+          <dd className="mt-1 font-display text-xl font-bold leading-none">{v}</dd>
         </div>
       ))}
     </dl>

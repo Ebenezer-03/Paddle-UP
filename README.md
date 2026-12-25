@@ -76,7 +76,9 @@ See [architecture](docs/ARCHITECTURE.md) and [design notes](docs/DESIGN.md) for 
 
 ## Data and credits
 
-The 2008–2026 snapshot includes **1,243 match records**, **809 players**, **2,370 recorded fees** and **271 credited photographs**. The current pool covers 312 players from 2024–2026. Missing photographs use illustrated portraits. Ratings, projected values and simulated scores are game calculations.
+The 2008–2026 snapshot includes **1,243 match records**, **809 players**, **2,370 recorded fees** and **800 credited photographs**. The current pool covers 312 players from 2024–2026. The nine players without a photograph use an illustrated portrait. The game shows career records, never a rating: the numbers the AI managers and the simulator work from are its own calculations.
+
+Of the photographs, 271 are freely licensed files from Wikimedia Commons. The other 529 are headshots and press pictures that belong to their publishers (mostly the IPL, the ICC and ESPNcricinfo), listed in [headshots.json](scripts/data/headshots.json). They are not licensed for reuse, so get permission or remove them before any commercial release.
 
 Match data comes from [Cricsheet](https://cricsheet.org/) under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/). Who captained each match comes from ESPNcricinfo. Player and transfer information draws on Wikidata and Wikipedia. See [credits](https://cricket-auction-game-three.vercel.app/credits) and [photo metadata](data/credits.json) for authors, sources and image licences.
 

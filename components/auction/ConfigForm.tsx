@@ -27,7 +27,7 @@ export function ConfigForm({ config, onChange, disabled }: { config: GameConfig;
   const name = useId();
   const set = <K extends keyof GameConfig>(key: K) => (value: GameConfig[K]) => onChange({ [key]: value });
   const eras: { value: Era; label: string; hint: string }[] = [
-    { value: "now", label: "Current players", hint: `${poolFor("now").length} players from the last three seasons, rated on form.` },
+    { value: "now", label: "Current players", hint: `${poolFor("now").length} players from the last three seasons, as they are today.` },
     { value: "peak", label: "All-time", hint: `Everyone since 2008, all ${poolFor("peak").length} of them, each at his best.` },
   ];
   return (
@@ -79,7 +79,7 @@ export function ConfigForm({ config, onChange, disabled }: { config: GameConfig;
           <Stepper label="Tables in the room" value={config.tables} {...LIMITS.tables} onChange={set("tables")} disabled={disabled || !config.aiFill} />
           <div className="space-y-4 sm:col-span-2 sm:grid sm:grid-cols-2 sm:gap-x-10 sm:space-y-0">
             <Switch label="Fill empty tables with AI" checked={config.aiFill} onChange={set("aiFill")} disabled={disabled} />
-            <Switch label="Blind auction" hint="No ratings until the season is over." checked={config.blind} onChange={set("blind")} disabled={disabled} />
+            <Switch label="Blind auction" hint="No career figures. Judge every player from memory." checked={config.blind} onChange={set("blind")} disabled={disabled} />
           </div>
         </div>
       </details>
@@ -97,7 +97,7 @@ export function ConfigSummary({ config }: { config: GameConfig }) {
     ["Player pool", config.era === "now" ? "Current players" : "All-time"],
     ["Right to match", config.rtmCards ? `${config.rtmCards} ${config.rtmCards === 1 ? "card" : "cards"} each` : "Off"],
     ["AI managers", config.aiFill ? `${AI.find((a) => a.value === config.aiLevel)?.label}, up to ${config.tables} tables` : "Off"],
-    ["Ratings", config.blind ? "Hidden until the end" : "On show"],
+    ["Player records", config.blind ? "Hidden" : "On show"],
   ];
   return (
     <dl className="grid gap-x-10 sm:grid-cols-2">

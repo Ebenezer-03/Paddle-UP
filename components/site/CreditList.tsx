@@ -5,7 +5,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { useMore } from "./useMore";
 
-/** name, slug, author, index of the licence, Commons file */
+/** name, slug, author, index of the licence, where the original is */
 export type CreditRow = [string, string, string, number, string];
 export interface Licence {
   name: string;

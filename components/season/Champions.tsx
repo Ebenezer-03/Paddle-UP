@@ -5,12 +5,11 @@ import { useAct } from "@/components/auction/BidControls";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Crest } from "@/components/ui/Crest";
 import { Icon } from "@/components/ui/Icon";
-import { Rating } from "@/components/ui/Rating";
 import { Tabs } from "@/components/ui/Tabs";
 import { cx } from "@/components/ui/cx";
 import { say, sfx } from "@/lib/audio";
 import { money, overs } from "@/lib/format";
-import { player, ratings } from "@/lib/players";
+import { player } from "@/lib/players";
 import { cardName } from "@/lib/sim/names";
 import { TEAMS } from "@/lib/teams";
 import type { TeamId } from "@/lib/types";
@@ -144,9 +143,8 @@ function Awards() {
 }
 
 function Squads({ first }: { first: TeamId }) {
-  const { client, book, managers } = useSeason();
+  const { book, managers } = useSeason();
   const [team, setTeam] = useState<TeamId>(first);
-  const era = client.state?.config.era ?? "now";
   const squad = [...book.fees.values()].filter((s) => s.team === team).sort((a, b) => (book.players.get(b.player)?.points ?? 0) - (book.players.get(a.player)?.points ?? 0));
   const spent = squad.reduce((sum, s) => sum + s.price, 0);
   const th = "py-1.5 text-right font-medium";
@@ -159,7 +157,7 @@ function Squads({ first }: { first: TeamId }) {
         <table className="font-narrow w-full text-[0.95rem]">
           <caption className="sr-only">{TEAMS[team].name} squad, fees and season</caption>
           <thead className="text-sm text-haze">
-            <tr><th scope="col" className="text-left font-medium">Player</th><th scope="col" className={cx(th, "max-sm:hidden")}>Rating</th><th scope="col" className={th}>Fee</th><th scope="col" className={cx(th, "max-sm:hidden")}>Matches</th><th scope="col" className={th}>Runs</th><th scope="col" className={cx(th, "max-md:hidden")}>Strike rate</th><th scope="col" className={th}>Wkts</th><th scope="col" className={cx(th, "max-md:hidden")}>Overs</th><th scope="col" className={cx(th, "max-md:hidden")}>Economy</th><th scope="col" className={th}><abbr title="Impact points" className="no-underline">Points</abbr></th></tr>
+            <tr><th scope="col" className="text-left font-medium">Player</th><th scope="col" className={th}>Fee</th><th scope="col" className={cx(th, "max-sm:hidden")}>Matches</th><th scope="col" className={th}>Runs</th><th scope="col" className={cx(th, "max-md:hidden")}>Strike rate</th><th scope="col" className={th}>Wkts</th><th scope="col" className={cx(th, "max-md:hidden")}>Overs</th><th scope="col" className={cx(th, "max-md:hidden")}>Economy</th><th scope="col" className={th}><abbr title="Impact points" className="no-underline">Points</abbr></th></tr>
           </thead>
           <tbody>
             {squad.map((s) => {
@@ -170,7 +168,6 @@ function Squads({ first }: { first: TeamId }) {
                   <th scope="row" className="py-1.5 text-left font-medium">
                     <span className="flex items-center gap-2.5"><Face id={s.player} /><span className="min-w-0 truncate max-sm:max-w-28">{p.name}</span>{p.overseas && <Icon name="plane" size={13} title="Overseas" className="shrink-0 text-haze max-sm:hidden" />}</span>
                   </th>
-                  <td className={cx(td, "max-sm:hidden")}><Rating size="sm" value={ratings(p, era).ovr} /></td>
                   <td className={cx(td, "font-semibold text-gold")}>{money(s.price)}</td>
                   <td className={cx(td, "max-sm:hidden")}>{r?.m ?? 0}</td>
                   <td className={td}>{r?.inn ? r.runs : "–"}</td>

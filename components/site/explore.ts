@@ -11,20 +11,22 @@ export interface PlayerRow {
   role: Role;
   photo: boolean;
   teams: AnyTeam[];
-  now: number | null;
-  peak: number;
+  /** The side he was last with. `teams` runs in order of first appearance, so its end is not it. */
+  club: AnyTeam;
+  /** Played in the last three seasons. */
+  active: boolean;
   m: number;
   runs: number;
   wkts: number;
 }
 
 /** Rows cross the wire as tuples: eight hundred repeated sets of key names add up. */
-export type PackedRow = [id: string, slug: string, name: string, cc: string, role: Role, photo: 0 | 1, teams: string, now: number | null, peak: number, m: number, runs: number, wkts: number];
+export type PackedRow = [id: string, slug: string, name: string, cc: string, role: Role, photo: 0 | 1, teams: string, club: string, active: 0 | 1, m: number, runs: number, wkts: number];
 
-export const pack = (p: Player): PackedRow => [p.id, p.slug, p.name, p.cc, p.role, p.photo ? 1 : 0, p.teams.join(" "), p.now?.ovr ?? null, p.peak.ovr, p.career.m, p.career.runs, p.career.wkts];
+export const pack = (p: Player): PackedRow => [p.id, p.slug, p.name, p.cc, p.role, p.photo ? 1 : 0, p.teams.join(" "), p.lastTeam ?? p.teams.at(-1)!, p.now ? 1 : 0, p.career.m, p.career.runs, p.career.wkts];
 
-export const unpack = ([id, slug, name, cc, role, photo, teams, now, peak, m, runs, wkts]: PackedRow): PlayerRow => ({
-  id, slug, name, cc, role, photo: photo === 1, teams: teams.split(" ") as AnyTeam[], now, peak, m, runs, wkts,
+export const unpack = ([id, slug, name, cc, role, photo, teams, club, active, m, runs, wkts]: PackedRow): PlayerRow => ({
+  id, slug, name, cc, role, photo: photo === 1, teams: teams.split(" ") as AnyTeam[], club: club as AnyTeam, active: active === 1, m, runs, wkts,
 });
 
 // ─────────────────────────────────────────────────────────── the question asked
@@ -48,10 +50,9 @@ export const ERAS = [
   { id: "now", label: "Active now" },
 ] as const;
 export const SORTS = [
-  { id: "", label: "Highest rated" },
+  { id: "", label: "Most matches" },
   { id: "runs", label: "Most runs" },
   { id: "wickets", label: "Most wickets" },
-  { id: "matches", label: "Most matches" },
   { id: "name", label: "Name, A to Z" },
 ] as const;
 
@@ -78,8 +79,6 @@ export function writeQuery(query: Query): string {
 
 const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-export const ratingOf = (p: PlayerRow, era: string): number => (era === "now" ? (p.now ?? p.peak) : p.peak);
-
 export function search(rows: PlayerRow[], query: Query): PlayerRow[] {
   const words = fold(query.q).split(/[\s.]+/).filter(Boolean);
   const found = rows.filter(
@@ -87,14 +86,13 @@ export function search(rows: PlayerRow[], query: Query): PlayerRow[] {
       (!query.role || p.role === query.role) &&
       (!query.country || (p.cc === "IND") === (query.country === "india")) &&
       (!query.team || p.teams.includes(query.team as AnyTeam)) &&
-      (query.era !== "now" || p.now !== null) &&
+      (query.era !== "now" || p.active) &&
       (!words.length || words.every((w) => fold(p.name).includes(w))),
   );
   const by: Record<string, (a: PlayerRow, b: PlayerRow) => number> = {
-    "": (a, b) => ratingOf(b, query.era) - ratingOf(a, query.era) || b.m - a.m,
+    "": (a, b) => b.m - a.m || b.runs + b.wkts * 25 - (a.runs + a.wkts * 25),
     runs: (a, b) => b.runs - a.runs,
     wickets: (a, b) => b.wkts - a.wkts,
-    matches: (a, b) => b.m - a.m,
     name: (a, b) => a.name.localeCompare(b.name),
   };
   return found.sort(by[query.sort] ?? by[""]);
@@ -106,7 +104,7 @@ const n = (value: number, one: string) => `${value.toLocaleString("en-GB")} ${on
 export function figure(p: PlayerRow, sort: string): string {
   if (sort === "runs") return n(p.runs, "run");
   if (sort === "wickets") return n(p.wkts, "wicket");
-  if (sort === "matches") return p.m === 1 ? "1 match" : `${p.m} matches`;
+  if (!sort) return p.m === 1 ? "1 match" : `${p.m} matches`;
   if (p.role === "BOWL") return n(p.wkts, "wicket");
   if (p.role === "AR") return `${n(p.runs, "run")}, ${n(p.wkts, "wicket")}`;
   return n(p.runs, "run");

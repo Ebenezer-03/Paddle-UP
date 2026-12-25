@@ -2,7 +2,7 @@ import { hash, makeRng } from "@/lib/rng";
 import type { Player } from "@/lib/types";
 
 /**
- * Stand-in for players with no freely licensed photo: a faceted, helmeted cricketer in his
+ * Stand-in for players with no photo: a faceted, helmeted cricketer in his
  * country's colours. The face is behind the grille on purpose. We never invent a likeness.
  */
 const KIT: Record<string, [shirt: string, trim: string]> = {

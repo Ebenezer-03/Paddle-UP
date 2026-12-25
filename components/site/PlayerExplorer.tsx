@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { Crest } from "@/components/ui/Crest";
 import { Icon } from "@/components/ui/Icon";
 import { cx } from "@/components/ui/cx";
-import { COUNTRIES, EMPTY, ERAS, ROLE_LABEL, ROLES, SORTS, figure, ratingOf, readQuery, search, unpack, writeQuery, type PackedRow, type PlayerRow, type Query } from "./explore";
+import { COUNTRIES, EMPTY, ERAS, ROLE_LABEL, ROLES, SORTS, figure, readQuery, search, unpack, writeQuery, type PackedRow, type PlayerRow, type Query } from "./explore";
 import { Face } from "./Face";
 import s from "./site.module.css";
 import { useMore } from "./useMore";
@@ -118,10 +119,7 @@ export function ExplorerView({ players, teams, query }: ExplorerProps & { query:
           </div>
         </div>
         <div className="flex min-h-14 items-center justify-between gap-4 pt-3 text-slate">
-          <p role="status">
-            {found.length === 1 ? "1 player" : `${found.length} players`}
-            <span className="max-sm:hidden">, rated on {query.era === "now" ? "current form" : "career-best level"}</span>
-          </p>
+          <p role="status">{found.length === 1 ? "1 player" : `${found.length} players`}</p>
           {key && (
             <Button variant="quiet" size="md" icon="close" onClick={clear}>
               Clear filters
@@ -167,14 +165,13 @@ function PlayerItem({ player: p, query, eager }: { player: PlayerRow; query: Que
         <span className={cx(s.card, "relative block aspect-[4/5] overflow-hidden bg-mist")}>
           <Face player={p} eager={eager} sizes="(width < 40rem) 40px, 220px" className="transition-transform duration-300 ease-out-quint sm:group-hover:scale-[1.04]" />
         </span>
-        <span className="col-start-3 row-start-1 font-display text-2xl font-bold leading-none sm:relative sm:z-10 sm:-mt-9 sm:block sm:h-9 sm:pl-0.5 sm:pt-1.5 sm:text-[1.9rem]">
-          <span className="sr-only">Rated </span>
-          {ratingOf(p, query.era)}
+        <span className="col-start-3 row-start-1 sm:relative sm:z-10 sm:-mt-9 sm:block sm:h-9 sm:pl-0.5 sm:pt-1">
+          <Crest team={p.club} size={34} title={false} />
         </span>
         <span className="col-start-2 row-start-1 block min-w-0 sm:mt-1.5">
           <span className="block truncate font-display text-lg font-bold leading-tight underline-offset-4 group-hover:underline sm:whitespace-normal">{p.name}</span>
           <span className="block truncate text-[0.95rem] leading-snug text-slate">
-            {ROLE_LABEL[p.role]}, {p.teams.at(-1)}
+            {ROLE_LABEL[p.role]}, {p.club}
           </span>
           <span className="nums block truncate text-[0.95rem] leading-snug text-slate">{figure(p, query.sort)}</span>
         </span>

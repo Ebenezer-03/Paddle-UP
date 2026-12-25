@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Crest } from "@/components/ui/Crest";
+import { knownFor } from "@/lib/record";
 import type { CareerSeason, Player } from "@/lib/types";
 import { headline } from "./lotText";
 
 type Careers = Record<string, CareerSeason[]>;
 let cache: Careers | null = null;
 
-function useCareer(id: string): CareerSeason[] | null {
+function useCareers(): Careers | null {
   const [all, setAll] = useState(cache);
   useEffect(() => {
     if (cache) return;
@@ -21,12 +22,14 @@ function useCareer(id: string): CareerSeason[] | null {
       live = false;
     };
   }, []);
-  return all ? (all[id] ?? []) : null;
+  return all;
 }
 
 /** Career line plus every IPL season, newest first. All of it from ball-by-ball data. */
 export function StatsTab({ player: p }: { player: Player }) {
-  const seasons = useCareer(p.id);
+  const all = useCareers();
+  const seasons = all ? (all[p.id] ?? []) : null;
+  const notes = all ? knownFor(p, all) : [];
   const bats = p.role !== "BOWL";
   const bowls = p.role === "BOWL" || p.role === "AR";
   return (
@@ -39,6 +42,15 @@ export function StatsTab({ player: p }: { player: Player }) {
           </div>
         ))}
       </dl>
+      {notes.length > 0 && (
+        <ul aria-label="Known for" className="mt-3 space-y-1 text-[0.95rem] leading-snug">
+          {notes.map((n) => (
+            <li key={n} className="border-l-2 border-lilac pl-2.5">
+              {n}
+            </li>
+          ))}
+        </ul>
+      )}
       <table className="font-narrow mt-3 w-full text-[0.95rem]">
         <caption className="sr-only">{p.name}, IPL season by season</caption>
         <thead className="text-right text-sm text-haze">

@@ -66,9 +66,9 @@ export function SiteFooter() {
             <a href="https://opendatacommons.org/licenses/by/1-0/" className={outside}>
               ODC-BY 1.0
             </a>{" "}
-            licence. Player photos come from Wikimedia Commons, and{" "}
+            licence. Player photos come from Wikimedia Commons and published headshots, and{" "}
             <Link href="/credits" className={outside}>
-              every photographer is credited
+              every source is credited
             </Link>
             .
           </p>

@@ -2,11 +2,11 @@
 
 import { Icon } from "@/components/ui/Icon";
 import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
-import { Rating } from "@/components/ui/Rating";
 import { cx } from "@/components/ui/cx";
 import { gaps, roleCount } from "@/lib/auction/rules";
 import { money } from "@/lib/format";
-import { player, ratings } from "@/lib/players";
+import { player } from "@/lib/players";
+import { markText } from "@/lib/record";
 import type { GameConfig, Role, Signing, TeamBook } from "@/lib/types";
 
 const GROUPS: { role: Role; name: string }[] = [
@@ -41,7 +41,6 @@ export function SquadTable({ book, config, empty = "No signings yet." }: { book:
       <thead className="sr-only">
         <tr>
           <th scope="col">Player</th>
-          <th scope="col">Rating</th>
           <th scope="col">Price</th>
         </tr>
       </thead>
@@ -51,7 +50,7 @@ export function SquadTable({ book, config, empty = "No signings yet." }: { book:
         return (
           <tbody key={role}>
             <tr>
-              <th scope="rowgroup" colSpan={3} className="pb-1 pt-3 text-left text-sm font-medium text-haze">
+              <th scope="rowgroup" colSpan={2} className="pb-1 pt-3 text-left text-sm font-medium text-haze">
                 {name} <span className="ml-1">{count[role]}</span>
               </th>
             </tr>
@@ -71,13 +70,11 @@ export function SquadTable({ book, config, empty = "No signings yet." }: { book:
                         </span>
                         <span className="block truncate text-sm leading-tight text-haze">
                           {p.bowlKind && role !== "BAT" && role !== "WK" ? (p.bowlKind === "pace" ? "Pace" : "Spin") : p.bat === "L" ? "Left-hand bat" : "Right-hand bat"}
+                          {!config.blind && `, ${markText(p)}`}
                           {VIA[s.via] && `, ${VIA[s.via]}`}
                         </span>
                       </span>
                     </span>
-                  </td>
-                  <td className="w-10 text-center">
-                    <Rating size="sm" value={config.blind ? null : ratings(p, config.era).ovr} />
                   </td>
                   <td className="w-20 pl-2 text-right font-semibold text-gold">{money(s.price)}</td>
                 </tr>

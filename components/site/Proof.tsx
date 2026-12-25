@@ -98,8 +98,7 @@ export function Proof() {
             Every ball since {FIRST_SEASON}
           </h2>
           <p className="mt-5 max-w-[32rem] text-lg text-slate">
-            Nobody typed in a rating. What a player is worth, and what he does when the season starts, is worked out from the ball-by-ball record of
-            every IPL match from {FIRST_SEASON} to {LAST_SEASON}. The whole archive is here to read before you bid.
+            You will not find a score out of a hundred on anybody. You get the ball-by-ball record of every IPL match from {FIRST_SEASON} to {LAST_SEASON}. What a player is worth is your call.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/players" variant="ink" size="lg">

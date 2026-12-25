@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { CSSProperties } from "react";
-import { careerOf, count, day, findBySlug, LEAGUE } from "@/components/site/data";
+import { CAREERS, careerOf, count, day, findBySlug, LEAGUE } from "@/components/site/data";
 import { chartPoints, ENOUGH_BALLS, type Craft } from "@/components/site/chart";
 import { creditOf } from "@/components/site/credits";
 import { Face } from "@/components/site/Face";
@@ -21,8 +21,9 @@ import { Price } from "@/components/ui/Price";
 import { cx } from "@/components/ui/cx";
 import { ageOn } from "@/lib/format";
 import { PLAYERS, ROLE_NAME } from "@/lib/players";
+import { knownFor, mark } from "@/lib/record";
 import { franchise } from "@/lib/teams";
-import type { Player, PricePoint, Ratings, Role } from "@/lib/types";
+import type { Player, PricePoint, Role } from "@/lib/types";
 
 export const dynamicParams = false;
 /** Ages move on, so a page is redrawn at most once a week. */
@@ -31,6 +32,8 @@ export const revalidate = 604800;
 export function generateStaticParams() {
   return PLAYERS.map((p) => ({ slug: p.slug }));
 }
+
+const BY_NAME = [...PLAYERS].sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 const FIELD: Record<Role, Field> = { BAT: "sky", WK: "grass", AR: "sand", BOWL: "sky" };
 const HOW: Record<PricePoint["how"], string> = { auction: "Bought at auction", retained: "Retained", rtm: "Right to match", trade: "Traded in", replacement: "Replacement signing" };
@@ -50,8 +53,8 @@ export async function generateMetadata({ params }: PageProps<"/players/[slug]">)
   if (!p) return {};
   const did = [p.career.runs && p.role !== "BOWL" ? `${count(p.career.runs)} runs` : "", p.career.wkts && p.role !== "BAT" && p.role !== "WK" ? `${count(p.career.wkts)} wickets` : ""].filter(Boolean).join(" and ");
   const meta = pageMeta({
-    title: `${p.name}: IPL record and rating`,
-    description: `${p.name}, ${ROLE_NAME[p.role].toLowerCase()} from ${p.country}: ${did ? `${did} in ` : ""}${p.career.m} IPL ${p.career.m === 1 ? "match" : "matches"}, ${span(p)}. Every season, ratings and franchises.`,
+    title: `${p.name}: IPL record`,
+    description: `${p.name}, ${ROLE_NAME[p.role].toLowerCase()} from ${p.country}: ${did ? `${did} in ` : ""}${p.career.m} IPL ${p.career.m === 1 ? "match" : "matches"}, ${span(p)}. Every season, fee and franchise.`,
     path: `/players/${p.slug}`,
   });
   return meta;
@@ -81,28 +84,26 @@ function Totals({ p, craft, lead }: { p: Player; craft: Craft; lead: boolean }) 
   );
 }
 
-function RatingLine({ title, note, r }: { title: string; note: string; r: Ratings }) {
-  const parts: [string, number, string][] = [["Batting", r.bat, "#007da8"], ["Bowling", r.bowl, "#b84300"]];
+/** Facts, not a verdict: what he is worth is for the reader to decide. */
+function KnownFor({ p }: { p: Player }) {
+  const notes = knownFor(p, CAREERS);
+  if (!notes.length && p.now) return null;
   return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-5">
-      <p className="font-display text-7xl font-bold leading-none tracking-[-0.03em]">{r.ovr}</p>
-      <div className="space-y-1.5">
-        <h3 className="text-lg leading-tight">
-          {title} <span className="font-sans text-[0.9rem] font-normal text-slate">{note}</span>
-        </h3>
-        {parts
-          .filter(([, v]) => v > 0)
-          .map(([label, v, color]) => (
-            <p key={label} className="font-narrow grid grid-cols-[3.8rem_1fr_1.6rem] items-center gap-2 text-[0.95rem]">
-              <span>{label}</span>
-              <span className="h-2" style={{ background: `color-mix(in srgb, ${color} 18%, white)` }}>
-                <span className="block h-full" style={{ width: `${v}%`, background: color }} />
-              </span>
-              <span className="text-right font-bold">{v}</span>
-            </p>
-          ))}
-      </div>
-    </div>
+    <section aria-label="Known for">
+      {notes.length > 0 && (
+        <>
+          <h2 className="text-3xl">Known for</h2>
+          <ul className="mb-5 mt-4 space-y-3">
+            {notes.map((n) => (
+              <li key={n} className="border-l-4 border-gold pl-4 text-lg font-medium leading-snug">
+                {n}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {!p.now && <p className="text-slate">He has not played in the last three seasons, so he only comes up in all-time auctions.</p>}
+    </section>
   );
 }
 
@@ -132,16 +133,20 @@ function Fees({ prices }: { prices: PricePoint[] }) {
 
 function Neighbour({ p, way }: { p: Player; way: "prev" | "next" }) {
   const next = way === "next";
+  const figure = mark(p);
   return (
     <Link href={`/players/${p.slug}`} rel={way} className={cx("group flex items-center gap-4 bg-mist p-3 pr-5 transition-colors hover:bg-ghost cut-tr-20 cut-bl-20 sm:gap-6", next && "sm:flex-row-reverse sm:pl-6 sm:pr-3 sm:text-right")}>
       <span className="block aspect-[4/5] w-20 shrink-0 overflow-hidden cut-tr-12 cut-bl-12 sm:w-28">
         <Face player={p} sizes="112px" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="text-slate">{next ? "Next by rating" : "Rated just above"}</span>
+        <span className="text-slate">{next ? "Next" : "Previous"}</span>
         <span className="block font-display text-xl font-bold leading-tight sm:text-3xl">{p.name}</span>
       </span>
-      <span className="font-display text-3xl font-bold sm:text-5xl">{p.peak.ovr}</span>
+      <span className="text-right leading-none max-sm:hidden">
+        <span className="block font-display text-4xl font-bold leading-none">{figure.value}</span>
+        <span className="text-slate">{figure.unit}</span>
+      </span>
     </Link>
   );
 }
@@ -151,8 +156,9 @@ export default async function PlayerPage({ params }: PageProps<"/players/[slug]"
   if (!p) notFound();
   const career = careerOf(p.id);
   const credit = p.photo ? creditOf(p.id) : undefined;
+  const free = credit?.source.startsWith("https://commons.wikimedia.org/") ?? true;
   const does = crafts(p);
-  const at = PLAYERS.indexOf(p);
+  const at = BY_NAME.indexOf(p);
   const longest = Math.max(...p.name.split(" ").map((w) => w.length));
   const charts = does
     .map((craft) => ({ craft, points: chartPoints(career, craft, LEAGUE) }))
@@ -192,7 +198,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[slug]"
         <PageFrame field={FIELD[p.role]} seed={p.id} className="grid gap-x-12 sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] sm:pt-28 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-x-16">
           <div className="relative z-10 -mb-14 max-sm:order-2 max-sm:mt-6 max-sm:w-[76%] sm:-mb-20">
             <div className="aspect-[4/5] overflow-hidden bg-mist cut-tr-32 cut-bl-32">
-              <PlayerPhoto player={p} eager alt={p.photo ? `${p.name}, photographed by ${credit?.author ?? "a Wikimedia Commons contributor"}` : ""} />
+              <PlayerPhoto player={p} eager alt={p.photo ? `${p.name}, ${free ? "photographed by" : "headshot from"} ${credit?.author ?? "Wikimedia Commons"}` : ""} />
             </div>
           </div>
           <div className={cx(s.nameBox, "self-center sm:pb-20 sm:pt-10")} style={{ "--len": longest } as CSSProperties}>
@@ -240,13 +246,10 @@ export default async function PlayerPage({ params }: PageProps<"/players/[slug]"
                 ) : (
                   credit.license
                 )}
-                , via Wikimedia Commons. Cropped and resized.
+                {free && ", via Wikimedia Commons"}. Cropped and resized.
               </p>
             )}
-            <section aria-label="Ratings" className="space-y-8">
-              <RatingLine title="Career best" note="in the all-time pool" r={p.peak} />
-              {p.now ? <RatingLine title="Current form" note="over the last three seasons" r={p.now} /> : <p className="text-slate">He has not played in the last three seasons, so he only comes up in all-time auctions.</p>}
-            </section>
+            <KnownFor p={p} />
             <dl className="border-t border-ghost">
               {facts.map(([k, v]) => (
                 <div key={k} className="grid grid-cols-[7.5rem_1fr] gap-4 border-b border-ghost py-3">
@@ -279,9 +282,9 @@ export default async function PlayerPage({ params }: PageProps<"/players/[slug]"
           </div>
         </div>
 
-        <nav aria-label="Players either side by rating" className="mx-auto mt-24 grid max-w-[90rem] gap-4 px-3 sm:grid-cols-2 sm:px-12">
-          {at > 0 ? <Neighbour p={PLAYERS[at - 1]} way="prev" /> : <span className="max-sm:hidden" />}
-          {at < PLAYERS.length - 1 && <Neighbour p={PLAYERS[at + 1]} way="next" />}
+        <nav aria-label="Players either side by name" className="mx-auto mt-24 grid max-w-[90rem] gap-4 px-3 sm:grid-cols-2 sm:px-12">
+          {at > 0 ? <Neighbour p={BY_NAME[at - 1]} way="prev" /> : <span className="max-sm:hidden" />}
+          {at < BY_NAME.length - 1 && <Neighbour p={BY_NAME[at + 1]} way="next" />}
         </nav>
       </main>
     </>

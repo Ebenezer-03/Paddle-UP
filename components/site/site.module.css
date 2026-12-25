@@ -178,7 +178,7 @@
 }
 
 /* ─────────────────────────────────────────────── player cards */
-/* The rating stands in a notch cut out of the picture, like the titles on the landing cards. */
+/* The crest of his last side stands in a notch cut out of the picture, like the titles on the landing cards. */
 .card {
   clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
 }

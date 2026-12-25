@@ -5,12 +5,12 @@ import { useState } from "react";
 import type { ManagerMood } from "@/components/three/Manager";
 import { Icon } from "@/components/ui/Icon";
 import { PlayerPhoto } from "@/components/ui/PlayerPhoto";
-import { Rating } from "@/components/ui/Rating";
 import { Tabs } from "@/components/ui/Tabs";
 import { cx } from "@/components/ui/cx";
 import { leader } from "@/lib/auction/rules";
 import { money } from "@/lib/format";
-import { basePrice, player, ratings } from "@/lib/players";
+import { basePrice, player } from "@/lib/players";
+import { markText } from "@/lib/record";
 import { TEAMS } from "@/lib/teams";
 import type { GameClient, GameState } from "@/lib/types";
 import { BidTable } from "./BidTable";
@@ -71,14 +71,14 @@ export function LotPanel({ client }: { client: GameClient }) {
                   className="gap-5"
                   items={[
                     { id: "bids", label: lot.bids.length ? `Bids ${lot.bids.length}` : "Bids" },
-                    { id: "record", label: "Record" },
+                    ...(state.config.blind ? [] : [{ id: "record" as const, label: "Record" }]),
                     ...(book ? [{ id: "squad" as const, label: `My squad ${book.squad.length}` }] : []),
                     { id: "set", label: "This set" },
                   ]}
                 />
                 <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto">
                   {tab === "bids" && <BidTable client={client} lot={lot} />}
-                  {tab === "record" && <StatsTab key={lot.player} player={player(lot.player)} />}
+                  {tab === "record" && !state.config.blind && <StatsTab key={lot.player} player={player(lot.player)} />}
                   {tab === "squad" && book && (
                     <>
                       <RoleStrip book={book} config={state.config} className="mt-3" />
@@ -120,9 +120,9 @@ function SetIntro({ state }: { state: GameState }) {
                 <div className="aspect-4/5 overflow-hidden bg-raised cut-tl-16 cut-br-16">
                   <PlayerPhoto player={p} eager />
                 </div>
-                <Rating size="sm" value={state.config.blind ? null : ratings(p, state.config.era).ovr} className="absolute! right-0 top-0" />
               </div>
               <p className="mt-2 truncate font-display text-[0.95rem] font-semibold leading-tight">{p.name}</p>
+              {!state.config.blind && <p className="font-narrow truncate text-sm">{markText(p)}</p>}
               <p className="font-narrow flex items-center gap-1.5 text-sm text-haze">
                 {money(basePrice(p, state.config.era))}
                 {p.overseas && <Icon name="plane" size={12} title="Overseas" />}

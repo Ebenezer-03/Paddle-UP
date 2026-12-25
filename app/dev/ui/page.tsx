@@ -8,7 +8,8 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { LogoMark, Wordmark } from "@/components/ui/Logo";
 import { Portrait } from "@/components/ui/Portrait";
 import { Price } from "@/components/ui/Price";
-import { Rating } from "@/components/ui/Rating";
+import { RecordPlate } from "@/components/ui/RecordPlate";
+import { PLAYERS } from "@/lib/players";
 import { Tabs } from "@/components/ui/Tabs";
 import { Toaster, toast } from "@/components/ui/Toaster";
 import { TEAM_IDS } from "@/lib/teams";
@@ -32,7 +33,7 @@ export default function Kit() {
         <div className="edge cut-24 p-8 [--edge-w:3px] [--edge:linear-gradient(120deg,#9d86ff,#302a5c_45%,#5b35e8)]">
           <div className="flex flex-wrap items-end gap-4">{TEAM_IDS.map((t) => <div key={t} className="text-center"><Crest team={t} size={88} /><PaddleMark team={t} size={70} className="mx-auto mt-3" /></div>)}<Crest team="DCH" size={60} /></div>
           <div className="mt-6 flex flex-wrap items-center gap-3">{buttons}</div>
-          <div className="mt-6 flex items-end gap-6"><Price lakh={1225} className="font-display text-6xl font-bold text-gold" /><Rating value={96} size="lg" /><Rating value={84} /><Rating value={72} size="sm" /><Rating value={null} /></div>
+          <div className="mt-6 flex items-end gap-6"><Price lakh={1225} className="font-display text-6xl font-bold text-gold" /><RecordPlate player={PLAYERS[0]} /></div>
           <div className="mt-6"><Tabs label="Demo" items={[{ id: "a", label: "Bids" }, { id: "b", label: "Season stats" }]} value={tab} onChange={setTab}>
             <table className="font-narrow mt-3 w-full text-[0.95rem]"><tbody>{[["CSK", "₹12.25 Cr", "0:04"], ["MI", "₹11.75 Cr", "0:07"]].map((r) => <tr key={r[0]} className="border-b border-line">{r.map((c) => <td key={c} className="py-2">{c}</td>)}</tr>)}</tbody></table>
           </Tabs></div>

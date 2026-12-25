@@ -13,7 +13,7 @@ Modelled on the real IPL auction. The engine enforces every rule; the UI explain
 | Hammer | 8 s | 10 s | 10 s |
 
 Hosts can change any of these: purse 30-200 Cr in steps of 5, squad 12-25 (max ≥ min), overseas 4-8, RTM 0-3,
-hammer 5-20 s, 2-10 tables, AI on/off and its level, player pool (current form / all-time), blind ratings.
+hammer 5-20 s, 2-10 tables, AI on/off and its level, player pool (current form / all-time), blind auction (career figures hidden).
 
 ## The lots
 

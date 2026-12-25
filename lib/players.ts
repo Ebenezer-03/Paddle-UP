@@ -25,7 +25,7 @@ export function basePrice(p: Player, era: Era): number {
   return (era === "now" ? p.base.now : null) ?? p.base.peak;
 }
 
-/** 4:5 portrait, 480×600. Players without a freely licensed photo get components/ui/PlayerPhoto's drawn portrait. */
+/** 4:5 portrait, 480×600. Players without a photo get components/ui/PlayerPhoto's drawn portrait. */
 export function photoUrl(p: Player): string | null {
   return p.photo ? `/players/${p.id}.webp` : null;
 }

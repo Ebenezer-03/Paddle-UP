@@ -10,7 +10,7 @@ import type { ArchiveMatch, ArchiveRow, ArchiveSeason, CareerSeason, DefunctTeam
 
 export type AnyTeam = TeamId | DefunctTeamId;
 
-const careers = careersFile as unknown as Record<string, CareerSeason[]>;
+export const CAREERS = careersFile as unknown as Record<string, CareerSeason[]>;
 const matches = matchesFile as unknown as Record<string, ArchiveMatch[]>;
 
 /** Oldest first. */
@@ -24,7 +24,7 @@ const playerById = new Map(PLAYERS.map((p) => [p.id, p]));
 
 export const seasonOf = (year: number): ArchiveSeason | undefined => seasonByYear.get(year);
 export const matchesOf = (year: number): ArchiveMatch[] => matches[year] ?? [];
-export const careerOf = (id: string): CareerSeason[] => careers[id] ?? [];
+export const careerOf = (id: string): CareerSeason[] => CAREERS[id] ?? [];
 export const findBySlug = (slug: string): Player | undefined => playerBySlug.get(slug);
 /** Null rather than a throw: the archive may mention an id the player file has dropped. */
 export const findById = (id: string | null): Player | null => (id ? (playerById.get(id) ?? null) : null);
@@ -63,7 +63,7 @@ export const TITLES: { team: AnyTeam; years: number[] }[] = [...Map.groupBy(SEAS
 /** What the whole league managed each season: runs per 100 balls faced and runs conceded per over. */
 export const LEAGUE: Map<number, { sr: number; econ: number }> = (() => {
   const sums = new Map<number, { runs: number; bf: number; conc: number; balls: number }>();
-  for (const list of Object.values(careers))
+  for (const list of Object.values(CAREERS))
     for (const c of list) {
       const t = sums.get(c.season) ?? { runs: 0, bf: 0, conc: 0, balls: 0 };
       t.runs += c.runs;

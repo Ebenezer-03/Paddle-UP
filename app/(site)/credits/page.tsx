@@ -9,7 +9,7 @@ import { PLAYERS } from "@/lib/players";
 
 export const metadata: Metadata = pageMeta({
   title: "Credits",
-  description: "Where the match data, player photos and typefaces in Paddle Up come from, with the author and licence of every photo.",
+  description: "Where the match data, player photos and typefaces in Paddle Up come from, with the source and licence of every photo.",
   path: "/credits",
 });
 
@@ -47,7 +47,7 @@ export default function CreditsPage() {
             </h2>
             <div className="max-w-[42rem] space-y-4 text-lg">
               <p>
-                Every result, scorecard figure and rating comes from the ball-by-ball files published by{" "}
+                Every result and career figure comes from the ball-by-ball files published by{" "}
                 <a href="https://cricsheet.org" className={outside}>
                   Cricsheet
                 </a>
@@ -57,7 +57,7 @@ export default function CreditsPage() {
                 </a>
                 . They cover {count(TOTALS.matches)} IPL matches from {FIRST_SEASON} to {LAST_SEASON}.
               </p>
-              <p className="text-slate">The ratings are our own arithmetic on top of that data. If one looks wrong, blame us and not Cricsheet.</p>
+              <p className="text-slate">The AI managers and the match simulator run on our own arithmetic on top of that data. If a season surprises you, blame us and not Cricsheet.</p>
             </div>
           </section>
           <section aria-labelledby="fonts" className="grid gap-x-16 gap-y-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
@@ -89,7 +89,7 @@ export default function CreditsPage() {
               <h2 id="photos" className="text-4xl">
                 Player photos
               </h2>
-              <p className="mt-4 text-slate">All from Wikimedia Commons, cropped to a portrait and resized. A cropped photo keeps the licence of its original. Players without a free photo wear a helmet we drew.</p>
+              <p className="mt-4 text-slate">Photos with a named licence come from Wikimedia Commons, cropped and resized, and keep the licence of the original. The rest are headshots and press pictures published by the IPL, the ICC, ESPNcricinfo and a few others. Those are marked all rights reserved and still belong to their publishers.</p>
             </div>
             <CreditList rows={rows} licences={licences} />
           </section>

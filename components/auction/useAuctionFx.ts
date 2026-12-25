@@ -4,10 +4,13 @@ import { useEffect, useRef } from "react";
 import { leader } from "@/lib/auction/rules";
 import { hush, say, sfx, startMurmur, stopMurmur } from "@/lib/audio";
 import { spokenMoney } from "@/lib/format";
-import { player, ratings } from "@/lib/players";
+import { player } from "@/lib/players";
 import { TEAMS } from "@/lib/teams";
 import type { AuctionPhase, GameClient } from "@/lib/types";
 import { useHammerCall } from "./useHammerCall";
+
+/** Base price, in lakh, that earns the bigger fanfare. */
+const MARQUEE = 200;
 
 interface Seen {
   lot: number;
@@ -59,7 +62,7 @@ export function useAuctionFx(client: GameClient) {
         if (set) say(`Next set. ${set.name}.`);
       } else if (auction.phase === "reveal" && lot) {
         const p = player(lot.player);
-        sfx.reveal(ratings(p, state.config.era).ovr >= 88);
+        sfx.reveal(lot.base >= MARQUEE);
         if (!fast) say(`${p.name}. Base price, ${spokenMoney(lot.base)}.`);
       } else if (auction.phase === "sold") {
         clearTimeout(priceTimer.current);

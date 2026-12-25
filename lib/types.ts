@@ -287,7 +287,7 @@ export interface GameConfig {
   /** Franchises in play, 2-10. Ignored (humans only) when aiFill is off. */
   tables: number;
   aiLevel: AiLevel;
-  /** Hide every rating until the season is over. */
+  /** Hide career figures: managers judge every player from memory. */
   blind: boolean;
 }
 

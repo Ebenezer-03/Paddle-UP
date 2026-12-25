@@ -1,13 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
 import { Crest } from "@/components/ui/Crest";
 import { Price } from "@/components/ui/Price";
 import { cx } from "@/components/ui/cx";
 import { leader } from "@/lib/auction/rules";
-import { valuations } from "@/lib/auction/value";
 import { money } from "@/lib/format";
-import { player, ratings } from "@/lib/players";
+import { player } from "@/lib/players";
 import { TEAMS, franchise } from "@/lib/teams";
 import type { AuctionState, GameClient, GameState } from "@/lib/types";
 import { BidControls } from "./BidControls";
@@ -17,16 +15,6 @@ import { age, describe } from "./lotText";
 export const isRtm = (a: AuctionState) => a.phase === "rtm-offer" || a.phase === "rtm-raise" || a.phase === "rtm-match";
 export const isSettled = (a: AuctionState) => a.phase === "sold" || a.phase === "unsold";
 
-/** Market value of the player on the block, worked out once per lot. */
-function useMarket(state: GameState): number | null {
-  const { lot, results } = state.auction!;
-  const id = lot?.player;
-  const sold = results.length;
-  // Bids change the state many times a lot; the market only moves when a player leaves it.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useMemo(() => (id && !state.config.blind ? (valuations(state)[id] ?? null) : null), [id, sold]);
-}
-
 export function LotDetails({ client, still }: { client: GameClient; still?: boolean }) {
   const state = client.state!;
   const auction = state.auction!;
@@ -34,7 +22,6 @@ export function LotDetails({ client, still }: { client: GameClient; still?: bool
   const p = player(lot.player);
   const top = leader(lot);
   const years = age(p);
-  const market = useMarket(state);
   const result = isSettled(auction) ? auction.results.at(-1) : undefined;
   const club = p.lastTeam ?? p.teams.at(-1)!;
   const fee = p.prices.at(-1);
@@ -82,9 +69,8 @@ export function LotDetails({ client, still }: { client: GameClient; still?: bool
           </p>
         </div>
         <div className="edge flex min-w-32 flex-col justify-center px-4 py-3 cut-tr-12 cut-bl-12">
-          <p className="text-sm text-haze">{market ? "Expected" : fee ? `Fee in ${fee.season}` : "Rating"}</p>
-          <p className="mt-1 whitespace-nowrap font-display text-xl font-semibold">{market ? range(market) : fee ? money(fee.price) : state.config.blind ? "Hidden" : ratings(p, state.config.era).ovr}</p>
-          {market && fee && <p className="mt-1 whitespace-nowrap text-sm text-haze">{`${money(fee.price)} in ${fee.season}`}</p>}
+          <p className="text-sm text-haze">{fee ? `Fee in ${fee.season}` : "Last fee"}</p>
+          <p className="mt-1 whitespace-nowrap font-display text-xl font-semibold">{fee ? money(fee.price) : "None on record"}</p>
         </div>
       </div>
 
@@ -103,15 +89,6 @@ export function LotActions({ client }: { client: GameClient }) {
   if (isSettled(auction)) return <Verdict state={client.state!} />;
   if (isRtm(auction)) return <RtmControls client={client} />;
   return <BidControls client={client} />;
-}
-
-/** ₹11-14 Cr: an honest range rather than false precision. */
-function range(lakh: number): string {
-  const lo = lakh * 0.85;
-  const hi = lakh * 1.15;
-  if (hi < 100) return `₹${Math.round(lo / 5) * 5}-${Math.round(hi / 5) * 5} L`;
-  const f = (n: number) => (n >= 1000 ? Math.round(n / 100).toString() : (Math.round(n / 50) / 2).toString());
-  return f(lo) === f(hi) ? `₹${f(hi)} Cr` : `₹${f(lo)}-${f(hi)} Cr`;
 }
 
 function Verdict({ state }: { state: GameState }) {
