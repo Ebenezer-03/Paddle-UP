@@ -5,7 +5,7 @@
  */
 import type { Rng } from "../rng";
 import type { Lineup } from "../types";
-import { PHASE_OVERS, phaseOf } from "./ball";
+import { phaseOf } from "./ball";
 import type { Kit } from "./kit";
 
 export const MAX_OVERS = 4;
@@ -40,28 +40,59 @@ export function attackOf(fielding: readonly Kit[], keeper: Kit, tactic: Lineup["
   return [...real, ...spare.slice(0, Math.max(0, 5 - real.length))].map((k) => spellOf(k, tactic));
 }
 
+/** Men named for particular overs, as places in the attack. -1 where nobody is. */
+export interface Jobs {
+  /** By over, 0 to 19. */
+  named: readonly number[];
+}
+
+/** The manager's choice: first and second over, then 17 and 19 for one death bowler, 18 and 20 for the other. */
+export function jobsOf(attack: readonly Spell[], { newBall, death }: Lineup): Jobs {
+  const named = new Array<number>(20).fill(-1);
+  const at = (id: string | undefined) => attack.findIndex((s) => s.kit.id === id);
+  named[0] = at(newBall?.[0]);
+  named[1] = at(newBall?.[1]);
+  named[16] = named[18] = at(death?.[1]);
+  named[17] = named[19] = at(death?.[0]);
+  return { named };
+}
+
+/** Overs from `from` on that are kept for bowler `i`. */
+function kept(jobs: Jobs, i: number, from: number, to = 20): number {
+  let n = 0;
+  for (let o = from; o < to; o++) if (jobs.named[o] === i) n++;
+  return n;
+}
+
+/** Overs bowler `i` can expect in a phase before a ball is bowled: the ones he is named for and his part of the plan. */
+export const workOf = (jobs: Jobs, planned: Float64Array, i: number, ph: number): number =>
+  planned[i * 3 + ph] + kept(jobs, i, ph ? PHASE_END[ph - 1] : 0, PHASE_END[ph]);
+
 /**
- * Planned overs from `over` on, flat as [bowler * 3 + phase]: proportional fitting with a cap per man.
+ * Planned overs from `over` on that nobody is named for, flat as [bowler * 3 + phase]: proportional fitting with a cap per man.
  * The array is reused by the next call.
  */
 const plan = new Float64Array(3 * 16);
-export function planOvers(attack: readonly Spell[], over: number): Float64Array {
+export function planOvers(attack: readonly Spell[], over: number, jobs: Jobs): Float64Array {
   const n = attack.length;
   for (let i = 0; i < n; i++) {
     const s = attack[i];
     const heat = s.overs < MAX_OVERS ? Math.exp(0.22 * s.wickets - 0.035 * (s.runs - 9.2 * s.overs)) : 0;
     for (let ph = 0; ph < 3; ph++) plan[i * 3 + ph] = over < PHASE_END[ph] ? heat * (s.want[ph] + 1e-6) : 0;
   }
+  const open = [0, 0, 0];
+  for (let o = over; o < 20; o++) if (jobs.named[o] < 0) open[phaseOf(o)]++;
+  for (let ph = 0; ph < 3; ph++) if (!open[ph]) for (let i = 0; i < n; i++) plan[i * 3 + ph] = 0;
   for (let round = 0; round < 8; round++) {
     for (let ph = 0; ph < 3; ph++) {
-      const left = Math.min(PHASE_OVERS[ph], PHASE_END[ph] - over);
-      if (left <= 0) continue;
+      const left = open[ph];
+      if (!left) continue;
       let sum = 0;
       for (let i = 0; i < n; i++) sum += plan[i * 3 + ph];
       if (sum > 0) for (let i = 0; i < n; i++) plan[i * 3 + ph] *= left / sum;
     }
     for (let i = 0; i < n; i++) {
-      const cap = MAX_OVERS - attack[i].overs;
+      const cap = Math.max(0, MAX_OVERS - attack[i].overs - kept(jobs, i, over));
       const sum = plan[i * 3] + plan[i * 3 + 1] + plan[i * 3 + 2];
       if (sum > cap) for (let ph = 0; ph < 3; ph++) plan[i * 3 + ph] *= cap / sum;
     }
@@ -69,12 +100,22 @@ export function planOvers(attack: readonly Spell[], over: number): Float64Array 
   return plan;
 }
 
-/** Can the rest be bowled legally if `next` takes this over? `after` overs remain once he is done. */
-function leavesEnough(attack: readonly Spell[], next: number, after: number): boolean {
+/** Can the rest be bowled legally if `next` takes this over? Named overs are kept free for whoever is named. */
+function leavesEnough(attack: readonly Spell[], next: number, over: number, jobs: Jobs): boolean {
+  if (jobs.named[over + 1] === next) return false;
+  let end = over + 1;
+  while (end < 20 && jobs.named[end] < 0) end++;
+  const after = end - over - 1;
   let room = 0;
   for (let i = 0; i < attack.length; i++) {
-    const quota = MAX_OVERS - attack[i].overs - (i === next ? 1 : 0);
-    room += Math.min(quota, i === next ? Math.floor(after / 2) : Math.ceil(after / 2));
+    const quota = MAX_OVERS - attack[i].overs - (i === next ? 1 : 0) - kept(jobs, i, over + 1);
+    if (quota < 0) {
+      if (i === next) return false;
+      continue;
+    }
+    // Nobody bowls two in a row, at either end of the stretch.
+    const places = after - (i === next ? 1 : 0) - (end < 20 && jobs.named[end] === i ? 1 : 0);
+    room += Math.min(quota, Math.ceil(Math.max(0, places) / 2));
   }
   return room >= after;
 }
@@ -87,8 +128,10 @@ function matchUp(s: Spell, ph: number, facing: Kit, other: Kit): number {
   );
 }
 
-export function chooseBowler(attack: readonly Spell[], over: number, last: number, facing: Kit, other: Kit, rng: Rng): number {
-  planOvers(attack, over);
+export function chooseBowler(attack: readonly Spell[], over: number, last: number, facing: Kit, other: Kit, rng: Rng, jobs: Jobs): number {
+  const named = jobs.named[over];
+  if (named >= 0 && named !== last && attack[named].overs < MAX_OVERS) return named;
+  planOvers(attack, over, jobs);
   const ph = phaseOf(over);
   let phaseLeft = 0;
   for (let i = 0; i < attack.length; i++) phaseLeft += plan[i * 3 + ph];
@@ -98,9 +141,9 @@ export function chooseBowler(attack: readonly Spell[], over: number, last: numbe
   for (let i = 0; i < attack.length; i++) {
     const s = attack[i];
     if (i === last || s.overs >= MAX_OVERS) continue;
-    fallback = i;
+    if (fallback < 0 || s.overs < attack[fallback].overs) fallback = i;
     const score = (3 * plan[i * 3 + ph]) / Math.max(phaseLeft, 0.5) + 0.8 * matchUp(s, ph, facing, other) + 0.3 * rng();
-    if (score > top && leavesEnough(attack, i, 19 - over)) {
+    if (score > top && leavesEnough(attack, i, over, jobs)) {
       top = score;
       best = i;
     }

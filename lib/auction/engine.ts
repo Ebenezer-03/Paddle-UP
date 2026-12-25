@@ -420,13 +420,18 @@ function handIn(state: GameState, me: Member, lineup: Lineup, t: number): GameSt
 }
 
 /** Enough to keep nonsense out of the season. The finer points of a balanced side are lib/sim's business. */
-function lineupProblem({ xi, impact, captain, keeper }: Lineup, squad: string[]): string | null {
+function lineupProblem({ xi, impact, captain, keeper, newBall, death }: Lineup, squad: string[]): string | null {
   const named = impact === null ? xi : [...xi, impact];
   if (new Set(named).size !== named.length) return "Somebody is named twice.";
   if (!named.every((id) => squad.includes(id))) return "You can only name players from your own squad.";
   if (!xi.includes(captain)) return "Your captain has to be in the XI.";
   if (!xi.includes(keeper)) return "Your wicketkeeper has to be in the XI.";
   if (!player(keeper).keeper) return `${player(keeper).name} does not keep wicket.`;
+  for (const pair of [newBall, death]) {
+    if (!pair) continue;
+    if (pair[0] === pair[1]) return "Name two different bowlers for each job.";
+    if (!pair.every((id) => named.includes(id) && id !== keeper)) return "The bowlers you name have to be in your twelve, and not behind the stumps.";
+  }
   const overseas = xi.filter((id) => player(id).overseas).length;
   if (overseas > 4) return `Only four overseas players can be in the XI. You have ${overseas}.`;
   if (overseas === 4 && impact !== null && player(impact).overseas) return "With four overseas players in the XI, the impact player has to be Indian.";

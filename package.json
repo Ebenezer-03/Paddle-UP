@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"tests/**/*.test.ts\"",
     "data:bios": "node scripts/data/1-fetch-bios.mjs",
+    "data:captains": "node scripts/data/2-captains.mjs",
+    "data:situations": "node scripts/data/4-build-situations.mjs",
     "data:build": "node scripts/data/3-build-dataset.mjs",
     "art": "node scripts/art/render.mjs",
     "check:room": "node scripts/check-room.mjs",

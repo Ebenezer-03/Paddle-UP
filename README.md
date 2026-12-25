@@ -78,8 +78,8 @@ See [architecture](docs/ARCHITECTURE.md) and [design notes](docs/DESIGN.md) for 
 
 The 2008–2026 snapshot includes **1,243 match records**, **809 players**, **2,370 recorded fees** and **271 credited photographs**. The current pool covers 312 players from 2024–2026. Missing photographs use illustrated portraits. Ratings, projected values and simulated scores are game calculations.
 
-Match data comes from [Cricsheet](https://cricsheet.org/) under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/). Player and transfer information draws on Wikidata and Wikipedia. See [credits](https://cricket-auction-game-three.vercel.app/credits) and [photo metadata](data/credits.json) for authors, sources and image licences.
+Match data comes from [Cricsheet](https://cricsheet.org/) under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/). Who captained each match comes from ESPNcricinfo. Player and transfer information draws on Wikidata and Wikipedia. See [credits](https://cricket-auction-game-three.vercel.app/credits) and [photo metadata](data/credits.json) for authors, sources and image licences.
 
-To refresh the dataset, review [the data scripts](scripts/data). The offline rebuild command `npm run data:build` needs the cached IPL archive, biographies and international appearances described in the build script. The raw caches are excluded from Git.
+To refresh the dataset, review [the data scripts](scripts/data). `npm run data:captains` asks ESPNcricinfo who captained each match and `npm run data:situations` counts the records by batting place, phase, ground and captain; run both after every new season. The offline rebuild command `npm run data:build` needs the cached IPL archive, biographies and international appearances described in the build script. The raw caches are excluded from Git.
 
 Paddle UP is an independent fan project. It has no affiliation with the BCCI, IPL or any franchise.

@@ -55,11 +55,28 @@ sign him at that price:
 
 ## After the auction
 
-- Every manager names an XI in batting order, a captain, a keeper and an impact player, plus a batting and bowling plan.
+- Every manager names an XI in batting order, a captain, a keeper and an impact player, two new-ball bowlers (overs 1 and
+  2), two death bowlers (17 and 19, 18 and 20), plus a batting and bowling plan. The game shares out the other overs.
   At most four overseas players in the XI; if the XI already has four, the impact player must be Indian. At least one
   keeper and five bowling options across the twelve.
 - Ten franchises play the IPL league format: 70 matches, two virtual groups of five, 14 games each. Other sizes play a
   double round robin (three or fewer sides play each other four times).
 - Two points a win, ties go to a Super Over, table split by net run rate.
-- Play-offs: with five or more sides Qualifier 1, Eliminator, Qualifier 2, Final. With four sides, semi-finals (1v4, 2v3)
-  and final. With three or fewer, the top two meet in the final.
+- Play-offs, with four or more sides: Qualifier 1 (1st v 2nd, the winner is in the final), Eliminator (3rd v 4th, the
+  loser is out), Qualifier 2 (loser of Qualifier 1 v winner of the Eliminator), Final. With three or fewer, the top two
+  meet in the final.
+
+## What decides a match
+
+Every ball is played from IPL records, 2008 to the 2026 final, and nothing else. On top of how good a player is:
+
+- **Where he bats.** His own record as opener, at 3, at 4-5 and at 6 or lower. Where he has hardly batted, he is expected to do
+  a little worse than usual.
+- **Who bowls when.** Economy and wickets by phase. At the death also how steady he is: a wild bowler has more overs of 15 or more.
+- **The ground.** What it does for pace, spin and scoring, what he has done there, and how often he has played there. Playing
+  at home helps a little, as it has in the IPL.
+- **The captain.** Win rate, play-offs reached and titles in the matches he captained: up to about five runs a match, more in
+  the play-offs. Somebody who has never captained adds nothing.
+- **Luck.** Toss, pitch, form and every single ball.
+
+Thin records count for little: three good innings at a ground hardly move anything.

@@ -2,16 +2,29 @@
 import type { Rng } from "../rng";
 import type { BallEvent, BatLine, BowlLine, Innings, WicketKind } from "../types";
 import * as appetite from "./appetite";
-import { BYE, clamp, DOT, FOUR, intentRow, N, NOBALL, ONE, OUT, phaseOf, settled, SIX, TWO, WIDE, type Phase, type Row } from "./ball";
-import { attackOf, chooseBowler } from "./captain";
+import { bell, BYE, clamp, DOT, FOUR, intentRow, N, NOBALL, ONE, ones, OUT, phaseOf, settled, SIX, tilt, TWO, WIDE, type Phase, type Row } from "./ball";
+import { attackOf, chooseBowler, jobsOf } from "./captain";
 import { LEAGUE } from "./data";
-import type { Kit } from "./kit";
+import { placed, type Kit } from "./kit";
 import type { Side } from "./lineup";
 import { cardNames } from "./names";
+import { deathRecord, familiarity, groundRecord } from "./situation";
 
 export interface Batting {
   kit: Kit;
   line: BatLine;
+  /** His batting rows for this place in the order at this ground. */
+  rows: readonly Row[];
+}
+
+/** How far an over at the death strays from what the bowler usually gives away. A wild one strays further. */
+const DEATH_SPREAD = 0.16;
+
+/** Rows bent by how a man has done at a ground. */
+function onGround(rows: readonly Row[], run: number, out: number): Row[] {
+  const edge = tilt(ones(), run);
+  edge[OUT] = out;
+  return rows.map((row) => row.map((x, k) => x * edge[k]));
 }
 
 const KINDS: readonly WicketKind[] = ["caught", "bowled", "lbw", "run out", "stumped", "caught and bowled", "hit wicket"];
@@ -39,8 +52,13 @@ function draw(odds: ArrayLike<number>, total: number, r: number): number {
 const pick = (odds: readonly number[], rng: Rng) => draw(odds, odds.reduce((a, b) => a + b, 0), rng());
 
 /** `base` is the ball before anybody touches it, [over * 2 + kind of bowler]. `target` is what wins the match. */
-export function playInnings(bat: Side, field: Side, base: readonly Row[], target: number | null, rng: Rng): Innings {
+export function playInnings(bat: Side, field: Side, base: readonly Row[], venue: string, target: number | null, rng: Rng): Innings {
   const attack = attackOf(field.fielding, field.keeper, field.lineup.bowl);
+  const jobs = jobsOf(attack, field.lineup);
+  const deliveries = attack.map(({ kit }) => {
+    const here = groundRecord(kit.id, venue).bowl;
+    return here ? onGround(kit.bowl, here.run, here.wkt) : kit.bowl;
+  });
   const names = cardNames(field.fielding.map((k) => k.id));
   const outfield = field.fielding.filter((k) => k !== field.keeper);
 
@@ -53,7 +71,9 @@ export function playInnings(bat: Side, field: Side, base: readonly Row[], target
     const [kit] = waiting.splice(at, 1);
     const line: BatLine = { id: kit.id, runs: 0, balls: 0, fours: 0, sixes: 0, out: null };
     cards.push(line);
-    return { kit, line };
+    const { m, bat: here } = groundRecord(kit.id, venue);
+    const used = familiarity(m);
+    return { kit, line, rows: onGround(placed(kit.id, kit.bat, cards.length), used.run * (here?.run ?? 1), used.out * (here?.out ?? 1)) };
   };
   let striker = walkIn();
   let partner = walkIn();
@@ -71,7 +91,7 @@ export function playInnings(bat: Side, field: Side, base: readonly Row[], target
 
   for (let o = 0; o < 20 && !over; o++) {
     const phase = phaseOf(o);
-    const who = chooseBowler(attack, o, last, striker.kit, partner.kit, rng);
+    const who = chooseBowler(attack, o, last, striker.kit, partner.kit, rng, jobs);
     last = who;
     const spell = attack[who];
     const bowler = spell.kit;
@@ -79,12 +99,15 @@ export function playInnings(bat: Side, field: Side, base: readonly Row[], target
     if (!card) figures.set(bowler.id, (card = { id: bowler.id, balls: 0, maidens: 0, runs: 0, wickets: 0, dots: 0 }));
     const conceded = card.runs;
     let legal = 0;
+    const stray = phase === 2 ? DEATH_SPREAD * deathRecord(bowler.id).spread : 0;
+    const touch = stray ? tilt(ones(), Math.exp(stray * bell(rng) - (stray * stray) / 2)) : null;
 
     while (legal < 6 && !over) {
       const need = target === null ? null : target - score;
       const a = need === null ? appetite.firstInnings(balls, wickets, bat.depth, sinceWicket) : appetite.chase(balls, wickets, bat.depth, sinceWicket, need);
-      const rows = [base[o * 2 + bowler.kind], striker.kit.bat[phase * 2 + bowler.kind], bowler.bowl[phase * 2 + striker.kit.hand], settled(striker.line.balls), intentRow(a)] as const;
+      const rows = [base[o * 2 + bowler.kind], striker.rows[phase * 2 + bowler.kind], deliveries[who][phase * 2 + striker.kit.hand], settled(striker.line.balls), intentRow(a)] as const;
       for (let k = 0; k < N; k++) w[k] = rows[0][k] * rows[1][k] * rows[2][k] * rows[3][k] * rows[4][k];
+      if (touch) for (let k = 0; k < N; k++) w[k] *= touch[k];
       if (freeHit) {
         w[OUT] *= 0.04;
         w[SIX] *= 1.5;

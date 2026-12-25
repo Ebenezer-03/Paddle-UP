@@ -166,12 +166,9 @@ test("play-offs follow the table, for 2 to 10 sides", () => {
     assert.equal(r.table.length, n);
     const final = po.at(-1)!;
     assert.deepEqual([r.champion, r.runnerUp], [final.winner, final.loser]);
-    if (n >= 5) {
+    if (n >= 4) {
       assert.deepEqual(stages, ["qualifier1", "eliminator", "qualifier2", "final"]);
       assert.deepEqual(pairs, [[a, b], [c, d], [po[0].loser, po[1].winner], [po[0].winner, po[2].winner]]);
-    } else if (n === 4) {
-      assert.deepEqual(stages, ["semifinal", "semifinal", "final"]);
-      assert.deepEqual(pairs, [[a, d], [b, c], [po[0].winner, po[1].winner]]);
     } else {
       assert.deepEqual(stages, ["final"]);
       assert.deepEqual(pairs, [[a, b]]);

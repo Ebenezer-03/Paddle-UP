@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { Suspense, use, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { SquadTable } from "@/components/auction/SquadTable";
 import { describe, headline } from "@/components/auction/lotText";
 import { useClock } from "@/components/auction/useClock";
@@ -15,14 +15,16 @@ import { toast } from "@/components/ui/Toaster";
 import { cx } from "@/components/ui/cx";
 import { money } from "@/lib/format";
 import { player, ratings } from "@/lib/players";
+import { canBowl } from "@/lib/sim/rules";
 import { TEAMS } from "@/lib/teams";
 import type { GameClient, GameState, Lineup, Signing, TeamId } from "@/lib/types";
 import { Face, Frame } from "./bits";
 import { joinWords } from "./facts";
 import { Hall, HallBar, HallWait } from "./HallBar";
-import { causeOf, EMPTY, moveTo, sameLineup, swap, type Cause } from "./lineupEdit";
+import { causeOf, EMPTY, moveTo, nameBowler, sameLineup, settleBowlers, swap, type Cause } from "./lineupEdit";
 import { LineupRow } from "./LineupRow";
 import { useGlide } from "./motion";
+import { bowlText, captainText, RecordPanel, rowText } from "./Records";
 import { loadSim, retrySim, type Sim } from "./sim";
 import { useRowDrag } from "./useRowDrag";
 
@@ -69,7 +71,9 @@ function Selection({ client, state, team, squad, source, onRetry }: { client: Ga
 function Editor({ client, state, team, squad, sim }: { client: GameClient; state: GameState; team: TeamId; squad: Signing[]; sim: Sim }) {
   const { era, blind } = state.config;
   const ids = useMemo(() => squad.map((s) => s.player), [squad]);
-  const [lineup, setLineup] = useState<Lineup>(() => state.lineups[team] ?? sim.autoLineup(ids, era));
+  const settled = (l: Lineup) => settleBowlers(l, sim.suggestBowlers(l.impact ? [...l.xi, l.impact] : l.xi, l.keeper, era));
+  const [lineup, putLineup] = useState<Lineup>(() => settled(state.lineups[team] ?? sim.autoLineup(ids, era)));
+  const setLineup = (l: Lineup) => putLineup(settled(l));
   const [picked, setPicked] = useState<string | null>(null);
   const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,13 +100,14 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
   }, [lineup]);
 
   const exchange = (a: string, b: string) => {
-    const next = swap(lineup, a, b);
+    const swapped = swap(lineup, a, b);
+    const next = settled(swapped);
     setPicked(null);
-    if (next === lineup) return setSaid("That place cannot be left empty.");
+    if (swapped === lineup) return setSaid("That place cannot be left empty.");
     setLineup(next);
-    const extra = [next.captain !== lineup.captain && `${name(next.captain)} takes the armband`, next.keeper !== lineup.keeper && `${name(next.keeper)} takes the gloves`].filter((x): x is string => !!x);
+    const extra = [next.captain !== lineup.captain && `${name(next.captain)} takes the armband`, next.keeper !== lineup.keeper && `${name(next.keeper)} takes the gloves`, String([next.newBall, next.death]) !== String([lineup.newBall, lineup.death]) && "the named bowlers have changed"].filter((x): x is string => !!x);
     setSaid(`${name(a)} and ${name(b)} change places. ${extra.length ? `${joinWords(extra)}.` : ""}`);
-    if (extra.length) toast(`${joinWords(extra)}.`);
+    if (extra.length) toast(`${joinWords(extra).replace(/^t/, "T")}.`);
   };
   const reorder = (id: string, to: number) => {
     const next = moveTo(lineup, id, to);
@@ -172,6 +177,7 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
       spot={spot}
       era={era}
       blind={blind}
+      note={blind || spot === null ? undefined : rowText(sim, id, spot)}
       price={price.get(id) ?? 0}
       captain={lineup.captain === id}
       keeper={lineup.keeper === id}
@@ -195,8 +201,10 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
       </HallBar>
       <main className="flex-1 px-3 pb-44 pt-1 sm:px-4 lg:pb-4">
         <Frame className="mx-auto max-w-[88rem] p-3 sm:p-6">
-          <div ref={board} onClick={onClick} onKeyDown={onKeyDown} onPointerDown={onPointerDown} className="grid gap-x-8 gap-y-6 lg:grid-cols-[13.5rem_minmax(0,1.15fr)_minmax(0,1fr)]">
-            <Portrait id={shown} team={team} lineup={lineup} blind={blind} era={era} price={price.get(shown) ?? 0} onCaptain={() => setLineup({ ...lineup, captain: shown })} onKeeper={() => setLineup({ ...lineup, keeper: shown })} />
+          <div ref={board} onClick={onClick} onKeyDown={onKeyDown} onPointerDown={onPointerDown} className="grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 lg:grid-cols-[13.5rem_minmax(0,1.15fr)_minmax(0,1fr)]">
+            <Portrait id={shown} team={team} lineup={lineup} blind={blind} era={era} price={price.get(shown) ?? 0} onCaptain={() => setLineup({ ...lineup, captain: shown })} onKeeper={() => setLineup({ ...lineup, keeper: shown })}>
+              {!blind && <RecordPanel sim={sim} id={shown} team={team} />}
+            </Portrait>
 
             <section aria-labelledby="order">
               <div className="flex items-baseline justify-between gap-3 pb-2">
@@ -219,6 +227,12 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
                 )}
               </ul>
               <Problems list={by("bowling")} />
+              {!blind && (
+                <details className="mt-4 border-y border-line/60 py-3 lg:hidden">
+                  <summary className="cursor-pointer font-display font-semibold">{player(shown).name}: IPL record</summary>
+                  <div className="pt-3"><RecordPanel sim={sim} id={shown} team={team} /></div>
+                </details>
+              )}
             </section>
 
             <div className="flex min-w-0 flex-col gap-6">
@@ -228,10 +242,32 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
                 </h2>
                 <ul className="scroll-quiet divide-y divide-line/60 border-y border-line/60 lg:max-h-[18.2rem] lg:overflow-y-auto">{bench.map((id) => row(id, null))}</ul>
               </section>
-              <section aria-label="Leaders" className="grid grid-cols-2 gap-3">
-                <Choice label="Captain" value={lineup.captain} options={lineup.xi} onChange={(captain) => setLineup({ ...lineup, captain })} problems={by("captain")} />
+              <section aria-label="Leaders" className="grid grid-cols-2 items-start gap-3">
+                <Choice label="Captain" value={lineup.captain} options={lineup.xi} onChange={(captain) => setLineup({ ...lineup, captain })} problems={by("captain")} note={blind ? undefined : captainText(sim, lineup.captain)} />
                 <Choice label="Keeper" value={lineup.keeper} options={lineup.xi.filter((id) => player(id).keeper || id === lineup.keeper)} onChange={(keeper) => setLineup({ ...lineup, keeper })} problems={by("keeper")} />
               </section>
+              {lineup.newBall && lineup.death && (
+                <section aria-labelledby="bowlers">
+                  <h2 id="bowlers" className="text-xl">Bowlers</h2>
+                  <p className="pb-3 text-sm text-haze">Name them for the overs that decide matches. The captain shares out the rest.</p>
+                  <div className="grid grid-cols-2 items-start gap-x-3 gap-y-4">
+                    {([["newBall", 0, "1st over", 0], ["newBall", 1, "2nd over", 0], ["death", 1, "17th and 19th overs", 2], ["death", 0, "18th and 20th overs", 2]] as const).map(([job, at, label, phase]) => {
+                      const pair = lineup[job]!;
+                      return (
+                        <Choice
+                          key={label}
+                          label={label}
+                          value={pair[at]}
+                          options={twelve.filter((id) => id !== lineup.keeper && canBowl(player(id)))}
+                          onChange={(id) => setLineup({ ...lineup, [job]: nameBowler(pair, at, id) })}
+                          problems={[]}
+                          note={blind ? undefined : bowlText(sim, pair[at], phase)}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
               <section aria-label="Match plans" className="grid gap-4">
                 <Segmented label="With the bat" value={lineup.bat} options={PLANS_BAT} onChange={(bat) => setLineup({ ...lineup, bat })} />
                 <Segmented label="With the ball" value={lineup.bowl} options={PLANS_BOWL} onChange={(bowl) => setLineup({ ...lineup, bowl })} />
@@ -290,7 +326,7 @@ function Editor({ client, state, team, squad, sim }: { client: GameClient; state
   );
 }
 
-function Portrait({ id, team, lineup, era, blind, price, onCaptain, onKeeper }: { id: string; team: TeamId; lineup: Lineup; era: GameState["config"]["era"]; blind: boolean; price: number; onCaptain: () => void; onKeeper: () => void }) {
+function Portrait({ id, team, lineup, era, blind, price, onCaptain, onKeeper, children }: { id: string; team: TeamId; lineup: Lineup; era: GameState["config"]["era"]; blind: boolean; price: number; onCaptain: () => void; onKeeper: () => void; children: ReactNode }) {
   const p = player(id);
   const inXi = lineup.xi.includes(id);
   return (
@@ -314,6 +350,7 @@ function Portrait({ id, team, lineup, era, blind, price, onCaptain, onKeeper }: 
           </div>
         ))}
       </dl>
+      {children && <div className="mt-3 border-t border-line pt-3">{children}</div>}
       {inXi && (
         <div className="mt-4 grid gap-2">
           <Button size="sm" variant="line" disabled={lineup.captain === id} onClick={onCaptain}>{lineup.captain === id ? "Captain" : "Make captain"}</Button>
@@ -332,7 +369,7 @@ function Problems({ list }: { list: string[] }) {
   ));
 }
 
-function Choice({ label, value, options, onChange, problems }: { label: string; value: string; options: string[]; onChange: (id: string) => void; problems: string[] }) {
+function Choice({ label, value, options, onChange, problems, note }: { label: string; value: string; options: string[]; onChange: (id: string) => void; problems: string[]; note?: string }) {
   return (
     <div className="min-w-0">
       <label className="block font-display text-[0.95rem] font-semibold">
@@ -346,6 +383,7 @@ function Choice({ label, value, options, onChange, problems }: { label: string; 
           <Icon name="chevron-down" size={16} className="pointer-events-none absolute right-3 top-3.5 text-haze" />
         </span>
       </label>
+      {note && <p className="font-narrow pt-1.5 text-[0.9rem] leading-snug text-haze">{note}</p>}
       <Problems list={problems} />
     </div>
   );

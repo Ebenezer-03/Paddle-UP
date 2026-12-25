@@ -21,14 +21,6 @@ export function Bracket({ book, decided, next, mine, onOpen }: { book: SeasonBoo
   const count = result.matches.length - n;
   const node = (i: number, className?: string) => <Tie key={i} book={book} index={n + i} decided={decided} next={next === n + i} mine={mine} onOpen={onOpen} className={className} />;
   if (count === 1) return <div className="mx-auto w-full max-w-md">{node(0)}</div>;
-  if (count === 3)
-    return (
-      <div className="grid items-center gap-4 md:grid-cols-[1fr_3rem_1fr] md:gap-0">
-        <div className="grid gap-4 md:gap-16">{node(0)}{node(1)}</div>
-        <Wires d="M0 25H50V75H0M50 50H100" />
-        {node(2)}
-      </div>
-    );
   return (
     <div className="grid gap-4 md:grid-cols-[1fr_3rem_1fr_3rem_1fr] md:grid-rows-[1fr_1fr] md:gap-x-0 md:gap-y-10">
       {node(0, "md:col-start-1 md:row-start-1 md:self-center")}
@@ -56,7 +48,7 @@ function Tie({ book, index, decided, next, mine, onOpen, className }: { book: Se
   // The league settles the first two ties; later ones wait for the ties that feed them.
   const feeds = m.stage === "qualifier2" || (m.stage === "final" && result.matches.length - result.leagueMatches > 1);
   const known = done || !feeds || decided >= index;
-  const from = result.matches.length - result.leagueMatches === 3 ? (["Winner of the first semi-final", "Winner of the second semi-final"] as const) : FROM[m.stage];
+  const from = FROM[m.stage];
   const sides = [m.home, m.away].map((team, i) => {
     // The first tie always feeds the first place.
     const show = known || (i === 0 && decided > result.leagueMatches);

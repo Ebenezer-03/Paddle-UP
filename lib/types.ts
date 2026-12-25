@@ -493,6 +493,10 @@ export interface Lineup {
   /** Batting intent and bowling plan. */
   bat: "anchor" | "balanced" | "attack";
   bowl: "contain" | "balanced" | "strike";
+  /** Who bowls the first over and who the second. Filled in from the records when nobody is named. */
+  newBall?: [string, string];
+  /** Who bowls overs 18 and 20, and who overs 17 and 19. */
+  death?: [string, string];
 }
 
 export type WicketKind = "caught" | "bowled" | "lbw" | "run out" | "stumped" | "caught and bowled" | "hit wicket";
@@ -553,7 +557,7 @@ export interface Innings {
   fieldImpact?: { in: string; out: string } | null;
 }
 
-export type SeasonStage = "league" | "qualifier1" | "eliminator" | "qualifier2" | "semifinal" | "final";
+export type SeasonStage = "league" | "qualifier1" | "eliminator" | "qualifier2" | "final";
 
 export interface SimMatch {
   /** Position in the season, from 1. */

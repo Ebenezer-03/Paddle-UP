@@ -4,7 +4,7 @@
 
 **Goal:** Captaincy, batting position, chosen bowlers, death bowling and grounds decide matches, from real IPL records.
 
-**Architecture:** A data script counts the records into `data/situations.json`. `lib/sim/record.ts` turns them into multipliers
+**Architecture:** A data script counts the records into `data/situations.json`. `lib/sim/situation.ts` turns them into multipliers
 that the existing ball-by-ball engine applies. The team sheet reads the same file for display.
 
 **Tech Stack:** TypeScript, Next.js 16, node:test through tsx, Cricsheet archive.
@@ -30,7 +30,7 @@ that the existing ball-by-ball engine applies. The team sheet reads the same fil
 - [ ] Run, see it fail; write the scripts; run, see it pass; commit.
 
 ### Task 2: Multipliers
-**Files:** Create `lib/sim/record.ts`; modify `lib/sim/kit.ts`, `lib/sim/data.ts`; test `tests/sim-records.test.ts`
+**Files:** Create `lib/sim/situation.ts`; modify `lib/sim/kit.ts`, `lib/sim/data.ts`; test `tests/sim-records.test.ts`
 **Produces:** `batEdge(id, slot, venue, home): { runs, out }`, `bowlEdge(id, venue, home): { runs, wkt }`, `deathEdge(id): { wkt, spread }`, `captainRuns(id, playoff): number`, `suggestBowlers(...)`.
 - [ ] Test: Kohli scores more and is out less as opener than at 4; no player gives NaN; captainRuns of Dhoni and Rohit in 4-6, a man who never captained 0, nobody below 0; play-off value is higher for a title winner.
 - [ ] Fail, implement, pass, commit.

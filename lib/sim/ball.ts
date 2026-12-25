@@ -9,6 +9,7 @@
  * (season and phase, over, batter, bowler, balls faced, state of the innings), so none of them counts
  * something another one already does.
  */
+import type { Rng } from "../rng";
 import { LEAGUE } from "./data";
 
 export const OUTCOMES = ["dot", "one", "two", "three", "four", "six", "out", "wide", "noball", "bye"] as const;
@@ -33,6 +34,8 @@ export type Phase = 0 | 1 | 2;
 export const phaseOf = (over: number): Phase => (over < 6 ? 0 : over < 15 ? 1 : 2);
 export const PHASE_OVERS = [6, 9, 5] as const;
 export const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi : x);
+/** Close enough to a normal draw, and cheap. */
+export const bell = (rng: Rng) => (rng() + rng() + rng() + rng() + rng() + rng() - 3) * 1.414;
 export const ones = (): Row => new Float64Array(N).fill(1);
 
 /**

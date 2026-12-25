@@ -33,13 +33,16 @@ function readText(x: unknown, most: number): string | null {
 /** A display name of 1 to 20 characters, or null. */
 export const readName = (x: unknown): string | null => readText(x, NAME_LENGTH);
 
+const isPair = (x: unknown): x is [string, string] => Array.isArray(x) && x.length === 2 && x.every(isId);
+
 function readLineup(x: unknown): Lineup | null {
   if (!isFields(x)) return null;
-  const { xi, impact, captain, keeper, bat, bowl } = x;
+  const { xi, impact, captain, keeper, bat, bowl, newBall, death } = x;
   if (!Array.isArray(xi) || xi.length !== 11 || !xi.every(isId)) return null;
   if (!(impact === null || isId(impact)) || !isId(captain) || !isId(keeper)) return null;
   if (!isOneOf(["anchor", "balanced", "attack"] as const, bat) || !isOneOf(["contain", "balanced", "strike"] as const, bowl)) return null;
-  return { xi: xi.slice(), impact, captain, keeper, bat, bowl };
+  if (!(newBall === undefined || isPair(newBall)) || !(death === undefined || isPair(death))) return null;
+  return { xi: xi.slice(), impact, captain, keeper, bat, bowl, ...(newBall && { newBall: [...newBall] }), ...(death && { death: [...death] }) };
 }
 
 const NONSENSE = refuse("bad-request", "That did not reach the table properly. Try again.");

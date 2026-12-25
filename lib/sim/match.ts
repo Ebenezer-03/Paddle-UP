@@ -1,20 +1,24 @@
 /** A match: ground, toss, two innings, a Super Over if it takes one, and who decided it. */
 import { hash, makeRng, type Rng } from "../rng";
 import type { Innings, SeasonStage, SimMatch, TeamId, Venue } from "../types";
-import { clamp, FOUR, intentRow, N, NOBALL, ONE, ones, OUT, OUTCOMES, RUNS, SIX, tilt, WIDE, type Row } from "./ball";
+import { bell, clamp, FOUR, intentRow, N, NOBALL, ONE, ones, OUT, OUTCOMES, RUNS, SIX, tilt, WIDE, type Row } from "./ball";
 import { LEAGUE } from "./data";
 import { playInnings } from "./innings";
 import type { Kit } from "./kit";
 import type { Side } from "./lineup";
 import { matchPoints } from "./points";
-
-/** Two normal draws would do; this is close enough and cheap. */
-export const bell = (rng: Rng) => (rng() + rng() + rng() + rng() + rng() + rng() - 3) * 1.414;
+import { captainRuns } from "./situation";
 
 /** Day-to-day spread of pitches, on top of what the ground is known for. */
 const PITCH_SPREAD = 0.04;
 /** Dew and knowing the target. */
 const CHASE_HELP = { runs: 0.98, out: 1.03 };
+
+/** What playing at home has been worth to the batting side since 2016: runs and wickets against the usual. */
+const HOME = { runs: 1.0025, out: 0.986 };
+const AWAY = { runs: 0.996, out: 1.01 };
+/** A captain's runs are shared between his two innings, on a score of about this many. */
+const SCORE = 180;
 
 const ANCHOR = [1.0, 1.02, 1, 1, 0.985, 0.94, 0.9, 1, 1, 1];
 const ATTACK = [1.0, 0.98, 1, 1, 1.015, 1.065, 1.11, 1, 1, 1];
@@ -26,11 +30,13 @@ const bowlPlan = { contain: CONTAIN, balanced: null, strike: STRIKE };
 const SIX_SHARE = 0.29;
 
 /** `par` is the ball of this competition, over by over, before ground, pitch and tactics. */
-function conditions(venue: Venue, pitch: number, par: readonly Row[], bat: Side, field: Side, second: boolean): Row[] {
-  const runs = venue.runs * pitch * (second ? CHASE_HELP.runs : 1);
+function conditions(venue: Venue, pitch: number, par: readonly Row[], bat: Side, field: Side, second: boolean, playoff: boolean): Row[] {
+  const edge = venue.home === bat.team ? HOME : venue.home === field.team ? AWAY : { runs: 1, out: 1 };
+  const led = Math.exp((captainRuns(bat.lineup.captain, playoff) - captainRuns(field.lineup.captain, playoff)) / 2 / SCORE);
+  const runs = venue.runs * pitch * edge.runs * led * (second ? CHASE_HELP.runs : 1);
   const ground = tilt(ones(), clamp(runs / (1 + SIX_SHARE * (venue.six - 1)), 0.75, 1.3));
   ground[SIX] *= venue.six;
-  ground[OUT] *= Math.pow(pitch, -0.8) * (second ? CHASE_HELP.out : 1);
+  ground[OUT] *= Math.pow(pitch, -0.8) * (second ? CHASE_HELP.out : 1) * edge.out;
   for (const plan of [batPlan[bat.lineup.bat], bowlPlan[field.lineup.bowl]]) if (plan) for (let k = 0; k < N; k++) ground[k] *= plan[k];
   const rows: Row[] = [];
   for (let over = 0; over < 20; over++) {
@@ -46,10 +52,11 @@ function conditions(venue: Venue, pitch: number, par: readonly Row[], bat: Side,
 
 // ─────────────────────────────────────────────────────────────────── Super Over
 
-/** Six balls, two wickets: the three cleanest hitters against the best man at the death. */
+/** Six balls, two wickets: the three cleanest hitters against the man named for the last over. */
 function overOfSix(bat: Side, field: Side, base: readonly Row[], target: number | null, rng: Rng): { team: TeamId; runs: number; wickets: number } {
   const hitters = [...bat.batting].sort((a, b) => b.batWorth[2] - a.batWorth[2]).slice(0, 3);
-  const bowler = field.fielding.filter((k) => k !== field.keeper).reduce((a, b) => (b.bowls && (!a.bowls || b.bowlWorth[2] > a.bowlWorth[2]) ? b : a));
+  const men = field.fielding.filter((k) => k !== field.keeper);
+  const bowler = men.find((k) => k.id === field.lineup.death?.[0]) ?? men.reduce((a, b) => (b.bowls && (!a.bowls || b.bowlWorth[2] > a.bowlWorth[2]) ? b : a));
   let [on, off]: Kit[] = hitters;
   let next = 2;
   let runs = 0;
@@ -108,9 +115,10 @@ export function playMatch(f: Fixture, par: readonly Row[], seed: number): SimMat
   const other = tossWinner === f.home ? f.away : f.home;
   const [first, second] = bowlFirst ? [other, tossWinner] : [tossWinner, other];
 
-  const one = playInnings(first, second, conditions(f.venue, pitch, par, first, second, false), null, rng);
-  const chase = conditions(f.venue, pitch, par, second, first, true);
-  const two = playInnings(second, first, chase, one.runs + 1, rng);
+  const playoff = f.stage !== "league";
+  const one = playInnings(first, second, conditions(f.venue, pitch, par, first, second, false, playoff), f.venue.id, null, rng);
+  const chase = conditions(f.venue, pitch, par, second, first, true, playoff);
+  const two = playInnings(second, first, chase, f.venue.id, one.runs + 1, rng);
 
   let winner: TeamId;
   let margin: string;
