@@ -1,5 +1,7 @@
 "use client";
 
+import { leaveRoom } from "@/lib/net/api";
+import { toast } from "@/components/ui/Toaster";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, IconButton } from "@/components/ui/Button";
@@ -81,6 +83,18 @@ export function TopBar({ client, onTeams, onTalk, unread }: { client: GameClient
 
       <Dialog open={menu} onClose={() => setMenu(false)} title="Auction menu">
         <div className="space-y-6">
+          {state.code && client.me && <div className="space-y-3">
+            <Button variant="line" onClick={async () => {
+              const result = await leaveRoom(state.code!);
+              if (result.ok) window.location.assign("/room/" + state.code);
+              else toast(result.message);
+            }}>Leave auction</Button>
+            <p className="text-sm text-haze">Return with this room link in the same browser to reclaim your team.</p>
+            {client.isHost && state.members.filter((m) => m.id !== client.me?.id).map((m) =>
+              <Button key={m.id} size="sm" variant="line" onClick={() => {
+                if (window.confirm("Remove " + m.name + " from this room?")) act({ type: "kick", member: m.id });
+              }}>Remove {m.name}</Button>)}
+          </div>}
           {seat && (
             <div className="space-y-4">
               <Switch label="Autopilot" hint="An AI manager bids for your table until you switch it off." checked={seat.autopilot} disabled={busy} onChange={(on) => act({ type: "autopilot", on })} />

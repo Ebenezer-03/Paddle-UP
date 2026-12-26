@@ -232,10 +232,10 @@ export function act(state: GameState, memberId: string, action: GameAction, now:
   return { state: outcome === current ? current : bump(outcome), result: OK };
 }
 
-const HOST_ONLY: ReadonlySet<GameAction["type"]> = new Set(["configure", "start", "pause", "resume", "begin-season", "rematch"] as const);
+const HOST_ONLY: ReadonlySet<GameAction["type"]> = new Set(["kick", "configure", "start", "pause", "resume", "begin-season", "rematch"] as const);
 
 const NEEDS_STAGE: Partial<Record<GameAction["type"], Stage>> = {
-  sit: "lobby",
+
   stand: "lobby",
   ready: "lobby",
   configure: "lobby",
@@ -275,8 +275,28 @@ function perform(state: GameState, memberId: string, raw: unknown, now: number):
   if (stage && state.stage !== stage) return LEADS_TO[action.type] === state.stage ? state : refuse("wrong-stage", TOO_LATE[stage]);
 
   switch (action.type) {
-    case "sit":
-      return sit(state, me, action.team);
+    case "kick": {
+      if (state.stage !== "auction" && state.stage !== "lobby") return refuse("wrong-stage", "The auction has finished.");
+      if (action.member === me.id) return refuse("not-allowed", "Use Leave to leave your own room.");
+      const target = state.members.find((m) => m.id === action.member);
+      if (!target) return state;
+      const next: GameState = {
+        ...state,
+        members: state.members.filter((m) => m !== target),
+        seats: state.seats.map((s) => s.team === target.team ? { ...s, kind: "ai", name: "AI manager", autopilot: false, done: false } : s),
+      };
+      return target.team && state.stage === "auction" ? reseat(next, target.team, t) : next;
+    }
+    case "sit": {
+      if (state.stage === "lobby") return sit(state, me, action.team);
+      if (state.stage !== "auction") return refuse("wrong-stage", "The auction has finished.");
+      if (me.team === action.team) return state;
+      const seat = seatOf(state, action.team);
+      if (me.team || seat?.kind !== "ai") return refuse("seat-taken", "This table is unavailable.");
+      const next = withMember(state, { ...me, team: action.team });
+      next.seats = state.seats.map((s) => s === seat ? { ...s, kind: "human", name: me.name, autopilot: false, done: false } : s);
+      return reseat(next, action.team, t);
+    }
     case "stand":
       return me.team ? withMember(state, { ...me, team: null, ready: false }) : state;
     case "ready":

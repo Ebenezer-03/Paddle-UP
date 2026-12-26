@@ -2,7 +2,7 @@
 
 **A live cricket auction game by Ebenezer S**
 
-[Play solo](https://cricket-auction-game-three.vercel.app/play) · [Host a private room](https://cricket-auction-game-three.vercel.app/play?mode=room) · [Browse the players](https://cricket-auction-game-three.vercel.app/players) · [Read the rules](docs/RULES.md)
+[Play solo](https://paddle-up.paddle-up.workers.dev/play) · [Host a private room](https://paddle-up.paddle-up.workers.dev/play?mode=room) · [Browse the players](https://paddle-up.paddle-up.workers.dev/players) · [Read the rules](docs/RULES.md)
 
 ![Paddle Up auction game](public/art/og.png)
 
@@ -15,6 +15,12 @@ Take a franchise from the auction table to the final. Bid against your friends o
 3. Start the auction. Watch the paddles, remaining purses and overseas slots. One button raises to the next price. If two of you press together, the first to arrive has it and the other is offered the next price.
 4. Choose your batting order, keeper, captain, impact player and tactics. The game fills in missing lineups automatically.
 5. Watch the league and playoffs unfold. Select **Final result** to jump to the champion, score, winning margin and awards. On a phone, select **Play-offs** first.
+
+### Joining or leaving during an auction
+
+- **Joining late?** Open the invite link, enter your name and select **Join the room**. Under **Take a team**, choose an available AI-managed franchise. You inherit its squad and remaining purse. If every team has a manager, you can still watch.
+- **Stepping away?** Open **Auction menu → Leave auction**. Autopilot bids for your team and your seat stays reserved. To reclaim it, reopen the same room link in the same browser profile and select **Join the room**.
+- **Removing a player as host?** In the lobby, find the player under **In the room**. During an auction, open **Auction menu**. Select **Remove** next to their name and confirm. Their team becomes available for another friend to claim.
 
 Every manager in a room gets the same season result, even if they watch at different speeds. In solo play, use **Auction menu → Let the AI finish my auction** for a quick trip to the season.
 
@@ -80,7 +86,7 @@ The 2008–2026 snapshot includes **1,243 match records**, **809 players**, **2,
 
 Of the photographs, 271 are freely licensed files from Wikimedia Commons. The other 529 are headshots and press pictures that belong to their publishers (mostly the IPL, the ICC and ESPNcricinfo), listed in [headshots.json](scripts/data/headshots.json). They are not licensed for reuse, so get permission or remove them before any commercial release.
 
-Match data comes from [Cricsheet](https://cricsheet.org/) under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/). Who captained each match comes from ESPNcricinfo. Player and transfer information draws on Wikidata and Wikipedia. See [credits](https://cricket-auction-game-three.vercel.app/credits) and [photo metadata](data/credits.json) for authors, sources and image licences.
+Match data comes from [Cricsheet](https://cricsheet.org/) under [ODC-BY 1.0](https://opendatacommons.org/licenses/by/1-0/). Who captained each match comes from ESPNcricinfo. Player and transfer information draws on Wikidata and Wikipedia. See [credits](https://paddle-up.paddle-up.workers.dev/credits) and [photo metadata](data/credits.json) for authors, sources and image licences.
 
 To refresh the dataset, review [the data scripts](scripts/data). `npm run data:captains` asks ESPNcricinfo who captained each match and `npm run data:situations` counts the records by batting place, phase, ground and captain; run both after every new season. The offline rebuild command `npm run data:build` needs the cached IPL archive, biographies and international appearances described in the build script. The raw caches are excluded from Git.
 

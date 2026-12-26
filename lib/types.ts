@@ -438,6 +438,7 @@ export interface AuctionHidden {
 export type GameAction =
   // lobby
   | { type: "sit"; team: TeamId }
+  | { type: "kick"; member: string }
   | { type: "stand" }
   | { type: "ready"; ready: boolean }
   | { type: "rename"; name: string }

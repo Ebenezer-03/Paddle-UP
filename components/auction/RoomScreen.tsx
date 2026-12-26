@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Crest } from "@/components/ui/Crest";
+import { toast } from "@/components/ui/Toaster";
 import { TextField } from "@/components/ui/Field";
 import { Icon } from "@/components/ui/Icon";
 import { joinRoom } from "@/lib/net/api";
@@ -56,7 +57,19 @@ export function RoomScreen({ code }: { code: string }) {
     );
   if (!client.state) return <HallNotice busy title="Finding the room" />;
   if (!client.me && !watching) return <JoinRoom code={code} state={client.state} onWatch={() => setWatching(true)} />;
-  return <GameScreen client={client} />;
+  const available = client.state.seats.filter((s) => s.kind === "ai");
+  return <>
+    {client.me && !client.team && client.state.stage === "auction" && available.length > 0 && (
+      <section className="hall flex flex-wrap items-center gap-2 p-3" aria-label="Available teams">
+        <strong>Take a team</strong>
+        {available.map((seat) => <Button key={seat.team} size="sm" onClick={async () => {
+          const result = await client.send({ type: "sit", team: seat.team });
+          if (!result.ok) toast(result.message);
+        }}>{seat.team}</Button>)}
+      </section>
+    )}
+    <GameScreen client={client} />
+  </>;
 }
 
 function JoinRoom({ code, state, onWatch }: { code: string; state: GameState; onWatch: () => void }) {
@@ -72,7 +85,7 @@ function JoinRoom({ code, state, onWatch }: { code: string; state: GameState; on
   return (
     <HallNotice title={open ? `${host} saved you a table` : "This auction has started"}>
       <p className="text-haze">
-        {open ? "Say who you are, then pick your franchise. No account, no download." : "Every table is spoken for, but the gallery is open. Come in to watch and talk."}
+        {open ? "Say who you are, then pick your franchise. No account, no download." : "Join to reclaim your table, take an available team, or watch with friends."}
       </p>
       {taken.length > 0 && (
         <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-base">
@@ -104,7 +117,7 @@ function JoinRoom({ code, state, onWatch }: { code: string; state: GameState; on
       >
         <TextField label="Your name" hideLabel placeholder="Your name" value={name} maxLength={NAME_MAX * 2} autoComplete="nickname" spellCheck={false} error={error ?? undefined} onChange={(e) => (setTyped(e.target.value), setError(null))} className="min-w-56 flex-1" />
         <Button type="submit" size="lg" icon="door" disabled={busy} className="h-12!">
-          {busy ? "Coming in" : open ? "Join the room" : "Go to the gallery"}
+          {busy ? "Coming in" : "Join the room"}
         </Button>
       </form>
       <button type="button" onClick={onWatch} className="mt-4 flex min-h-11 items-center gap-2 text-base font-medium text-lilac underline underline-offset-4">

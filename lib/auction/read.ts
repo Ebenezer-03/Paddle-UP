@@ -51,6 +51,8 @@ export function readAction(raw: unknown): GameAction | Refusal {
   if (!isFields(raw)) return NONSENSE;
   const { type, lot } = raw;
   switch (type) {
+    case "kick":
+      return typeof raw.member === "string" && raw.member.length <= 100 ? { type, member: raw.member } : NONSENSE;
     case "stand":
     case "start":
     case "pause":
