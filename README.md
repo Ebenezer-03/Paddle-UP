@@ -20,7 +20,7 @@ Take a franchise from the auction table to the final. Bid against your friends o
 
 - **Joining late?** Open the invite link, enter your name and select **Join the room**. Under **Take a team**, choose an available AI-managed franchise. You inherit its squad and remaining purse. If every team has a manager, you can still watch.
 - **Stepping away?** Open **Auction menu → Leave auction**. Autopilot bids for your team and your seat stays reserved. To reclaim it, reopen the same room link in the same browser profile and select **Join the room**.
-- **Removing a player as host?** In the lobby, find the player under **In the room**. During an auction, open **Auction menu**. Select **Remove** next to their name and confirm. Their team becomes available for another friend to claim.
+- **Removing a player as host?** In the lobby, find the player under **In the room**. During an auction, find them in the player list below the toolbar. Select **Kick Player** beside their name and confirm. Their team becomes available for another friend to claim.
 
 Every manager in a room gets the same season result, even if they watch at different speeds. In solo play, use **Auction menu → Let the AI finish my auction** for a quick trip to the season.
 

@@ -35,6 +35,7 @@ export function TopBar({ client, onTeams, onTalk, unread }: { client: GameClient
   const canPause = client.isHost;
 
   return (
+    <>
     <header className="relative z-20 flex h-14 items-center gap-3 px-3 lg:px-4">
       <Link href="/" aria-label="Paddle Up, home" className="shrink-0 text-lilac [--logo-cut:var(--color-hall)]">
         <LogoMark size={34} />
@@ -83,18 +84,6 @@ export function TopBar({ client, onTeams, onTalk, unread }: { client: GameClient
 
       <Dialog open={menu} onClose={() => setMenu(false)} title="Auction menu">
         <div className="space-y-6">
-          {state.code && client.me && <div className="space-y-3">
-            <Button variant="line" onClick={async () => {
-              const result = await leaveRoom(state.code!);
-              if (result.ok) window.location.assign("/room/" + state.code);
-              else toast(result.message);
-            }}>Leave auction</Button>
-            <p className="text-sm text-haze">Return with this room link in the same browser to reclaim your team.</p>
-            {client.isHost && state.members.filter((m) => m.id !== client.me?.id).map((m) =>
-              <Button key={m.id} size="sm" variant="line" onClick={() => {
-                if (window.confirm("Remove " + m.name + " from this room?")) act({ type: "kick", member: m.id });
-              }}>Remove {m.name}</Button>)}
-          </div>}
           {seat && (
             <div className="space-y-4">
               <Switch label="Autopilot" hint="An AI manager bids for your table until you switch it off." checked={seat.autopilot} disabled={busy} onChange={(on) => act({ type: "autopilot", on })} />
@@ -135,6 +124,28 @@ export function TopBar({ client, onTeams, onTalk, unread }: { client: GameClient
         </div>
       </Dialog>
     </header>
+    {state.code && client.me && (
+      <section aria-label="Room players" className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-line bg-panel px-3 py-2 lg:px-4">
+        <Button size="sm" variant="line" icon="door" onClick={async () => {
+          const result = await leaveRoom(state.code!);
+          if (result.ok) window.location.assign("/room/" + state.code);
+          else toast(result.message);
+        }}>Leave Auction</Button>
+        <ul className="flex flex-wrap items-center gap-2">
+          {state.members.map((member) => (
+            <li key={member.id} className="flex items-center gap-2 rounded bg-raised px-2 py-1">
+              <span className="break-all">{member.name}</span>
+              {client.isHost && member.id !== client.me?.id && (
+                <Button size="sm" variant="line" disabled={busy} aria-label={`Kick Player: ${member.name}`} onClick={() => {
+                  if (window.confirm("Remove " + member.name + " from this room?")) act({ type: "kick", member: member.id });
+                }}>Kick Player</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+    </>
   );
 }
 

@@ -53,7 +53,7 @@ export function Lobby({ client }: { client: GameClient }) {
               router.push("/play?mode=room");
             }}
           >
-            Leave
+            Leave Auction
           </Button>
         )
       }
@@ -97,9 +97,9 @@ export function Lobby({ client }: { client: GameClient }) {
                   {m.name}
                   {m.id === me?.id && <span className="ml-2 font-normal text-haze">you</span>}
                 </span>
-                {client.isHost && m.id !== me?.id && <Button size="sm" variant="line" disabled={busy} onClick={() => {
+                {client.isHost && m.id !== me?.id && <Button size="sm" variant="line" disabled={busy} aria-label={`Kick Player: ${m.name}`} onClick={() => {
                   if (window.confirm("Remove " + m.name + " from this room?")) act({ type: "kick", member: m.id });
-                }}>Remove {m.name}</Button>}
+                }}>Kick Player</Button>}
                 <span className={cx("text-sm", m.ready ? "text-go" : "text-haze")}>{!m.online ? "Away" : m.id === state.hostId ? "Host" : !m.team ? "Choosing" : m.ready ? "Ready" : "Not ready"}</span>
               </li>
             ))}
